@@ -1,0 +1,45 @@
+# What the demo page shows around the screen. A real client wouldn't ask for any of this.
+query LookBehind($name: ScreenName!) {
+  screen(name: $name) {
+    testGroup
+    presses {
+      yes
+      no
+    }
+    ...Parts
+  }
+  settings {
+    purpose
+    on
+    why
+  }
+  myRecord {
+    purpose
+    answer
+    cameFrom
+    question
+    textVersion
+    language
+    region
+    testGroup
+    client
+    savedAt
+  }
+}
+
+query GetRefusedExamples {
+  refusedExamples {
+    name
+    problems {
+      rule
+      inWords
+      source
+    }
+    screen {
+      ...Parts
+    }
+    fixed {
+      ...Parts
+    }
+  }
+}
