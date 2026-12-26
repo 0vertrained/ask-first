@@ -1,0 +1,46 @@
+# Starts everything with one command: docker compose up --build
+# Then open http://localhost:4100
+name: ask-first
+
+services:
+  db:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_DB: ask_first
+      POSTGRES_USER: ask_first_owner
+      # For this computer only. The database can't be reached from outside.
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:-local-owner}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:-local-app}
+    volumes:
+      - ./db:/docker-entrypoint-initdb.d:ro
+      - answers:/var/lib/postgresql
+    healthcheck:
+      test: psql -h 127.0.0.1 -U ask_first_owner ask_first -c 'SELECT 1'
+      interval: 1s
+      timeout: 2s
+      retries: 60
+    mem_limit: 256m
+
+  app:
+    build: .
+    image: ask-first
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:-local-owner}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:-local-app}
+      # "next" makes the server send a part that today's clients have never heard of.
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
+    ports:
+      - 127.0.0.1:4100:8080
+    healthcheck:
+      test: wget -qO /dev/null http://127.0.0.1:8080/actuator/health
+      interval: 1s
+      timeout: 2s
+      retries: 60
+    mem_limit: 512m
+
+volumes:
+  answers:

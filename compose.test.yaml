@@ -1,0 +1,53 @@
+# For "make test". Everything the tests need, apart from whatever is running on port 4100: a database
+# that lives in memory, today's server, tomorrow's server and a browser.
+name: ask-first-test
+
+services:
+  db:
+    extends: { file: compose.yaml, service: db }
+    volumes: !override
+      - ./db:/docker-entrypoint-initdb.d:ro
+    tmpfs: /var/lib/postgresql
+
+  today:
+    extends: { file: compose.yaml, service: app }
+    ports: !reset []
+
+  tomorrow:
+    extends: { file: compose.yaml, service: app }
+    ports: !reset []
+    network_mode: service:today
+    environment:
+      SPRING_PROFILES_ACTIVE: next
+      SERVER_PORT: 8081
+    healthcheck:
+      test: wget -qO /dev/null http://127.0.0.1:8081/actuator/health
+
+  client-tests:
+    build: { context: ., target: client }
+    command: sh -c "npm run -s check && node scripts/size-check.mjs"
+
+  server-tests:
+    build: { context: ., target: server }
+    command: ./gradlew --no-daemon --quiet --offline --rerun-tasks test databaseTest
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DB_HOST: db
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:-local-owner}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:-local-app}
+    mem_limit: 1500m
+
+  browser-tests:
+    build: e2e
+    ipc: host
+    # The browser sits next to the servers, so both are localhost to it. On any other address without
+    # https, browsers hold back crypto.randomUUID, and the clients need that.
+    network_mode: service:today
+    depends_on:
+      today: { condition: service_healthy }
+      tomorrow: { condition: service_healthy }
+    environment:
+      TODAY_URL: http://localhost:8080
+      TOMORROW_URL: http://localhost:8081
+    mem_limit: 1500m
