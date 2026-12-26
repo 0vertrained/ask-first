@@ -55,11 +55,18 @@ export function Halfmoon({ onShow, pointedAt, onPoint }: Props) {
       try {
         // Nothing to ask means the home page, and the server fills the lines at its bottom.
         const next = (await getScreen(name)) ?? (await getScreen('FOOTER'))
-        startTransition(() => {
-          addTransitionType(next?.name === 'FOOTER' ? 'home' : 'screen')
+        const change = () => {
           setScreen(next)
           setPicked(next ? { ...pickedBefore(next.parts), ...keep } : {})
-        })
+        }
+        // A browser refuses to animate a page that nobody sees, for example in a tab in the background.
+        if (document.hidden) change()
+        else {
+          startTransition(() => {
+            addTransitionType(next?.name === 'FOOTER' ? 'home' : 'screen')
+            change()
+          })
+        }
         if (next && notTaken) setTrouble(next.ifNotTaken)
         if (next) onShow?.(next.name)
       } catch (error) {
