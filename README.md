@@ -40,15 +40,17 @@ been set straight.
 ## How a screen gets to a person
 
 ```mermaid
-flowchart LR
-    ask["screen(name: OPENING)"] --> who["Who is asking?<br/>Their cookie and their<br/>browser's signal"]
-    who --> rules["What holds for them?<br/>rules.csv and their<br/>earlier answers"]
-    rules --> build["Put the parts together<br/>in their language and<br/>their test group"]
-    build --> check{"Is no as easy<br/>as yes?"}
-    check -->|no| refuse["Refused, with<br/>the reason"]
-    check -->|yes| ticket["Write down what is asked<br/>and hand out a ticket"]
-    ticket --> web["Web"]
-    ticket --> tv["TV"]
+%%{init: {"flowchart": {"nodeSpacing": 36, "rankSpacing": 30, "wrappingWidth": 460}}}%%
+flowchart TB
+    who["<b>Who is asking?</b> Their cookie and their browser's signal"]
+    rules["<b>What holds for them?</b> rules.csv and their earlier answers"]
+    build["<b>Put the parts together,</b> in their language and their test group"]
+    check(["<b>Is no as easy as yes?</b>"])
+    who --> rules --> build --> check
+    check -->|yes| ticket["Write down what is asked, and hand out a ticket"]
+    check -->|no| refuse["Refused,<br>with the reason"]
+    ticket --> web["The web page draws it"]
+    ticket --> tv["The TV draws it"]
 ```
 
 An answer has to name the ticket of the screen it came from.
