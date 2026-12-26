@@ -1,0 +1,13 @@
+# Made by the build
+server/.gradle/
+server/build/
+server/gradle.properties
+client/node_modules/
+client/dist/
+client/src/generated/
+client/test-results/
+
+# Passwords for this computer only
+.env
+
+.DS_Store

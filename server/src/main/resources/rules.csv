@@ -1,0 +1,17 @@
+region,kind,purpose,mode,browser_signal_is_a_no,source
+EU,ADULT,ADS,ASK_FIRST,no,GDPR Art. 4(11) and Art. 7
+EU,ADULT,MEASUREMENT,ASK_FIRST,no,ePrivacy Directive Art. 5(3)
+EU,CHILD,ADS,NEVER,no,GDPR Art. 8
+EU,CHILD,MEASUREMENT,NEVER,no,Our choice: a child is asked nothing
+UK,ADULT,ADS,ASK_FIRST,no,UK GDPR Art. 4(11) and Art. 7
+UK,ADULT,MEASUREMENT,ASK_FIRST,no,Our choice: stricter than PECR Schedule A1 para. 5
+UK,CHILD,ADS,NEVER,no,UK GDPR Art. 8
+UK,CHILD,MEASUREMENT,NEVER,no,Our choice: a child is asked nothing
+CALIFORNIA,ADULT,ADS,ON_UNTIL_NO,yes,Civil Code 1798.120(a) and CCPA regulations 7025(c)
+CALIFORNIA,ADULT,MEASUREMENT,ON_UNTIL_NO,no,Our choice: a no is possible here too
+CALIFORNIA,CHILD,ADS,NEVER,no,Civil Code 1798.120(c)
+CALIFORNIA,CHILD,MEASUREMENT,NEVER,no,Our choice: a child is asked nothing
+ELSEWHERE,ADULT,ADS,ASK_FIRST,no,Our choice: no rule known so the strictest one
+ELSEWHERE,ADULT,MEASUREMENT,ASK_FIRST,no,Our choice: no rule known so the strictest one
+ELSEWHERE,CHILD,ADS,NEVER,no,Our choice: a child is asked nothing
+ELSEWHERE,CHILD,MEASUREMENT,NEVER,no,Our choice: a child is asked nothing

@@ -1,0 +1,231 @@
+# The contract between the server and every client, old or new.
+# Java types (DGS codegen) and TypeScript types (GraphQL codegen) are both made from this file.
+
+type Query {
+  """
+  A screen for the person who is asking. The server picks it and the client only draws it.
+  OPENING is null when there is nothing to ask.
+  """
+  screen(name: ScreenName!): Screen
+
+  "What is switched on for this person right now, and why."
+  settings: [Setting!]!
+
+  "Every answer stored about this person, newest first."
+  myRecord: [RecordEntry!]!
+
+  "Screens the server refuses to send. Only the demo page asks for them."
+  refusedExamples: [RefusedExample!]!
+}
+
+type Mutation {
+  "Stores the answers from one screen. Sending the same submission again changes nothing."
+  saveAnswers(input: SaveAnswersInput!): SavedAnswers!
+}
+
+enum ScreenName {
+  "Shown when somebody opens the app, if there is something to ask."
+  OPENING
+  "Your privacy choices. Always there, so taking a yes back is as easy as giving it."
+  CHOICES
+  "What changes with a yes or a no."
+  DETAILS
+  "The lines at the bottom of the home page."
+  FOOTER
+}
+
+type Screen {
+  name: ScreenName!
+  "The version of the words on this screen. It is stored with every answer."
+  textVersion: Int!
+  "For example en, de or es."
+  language: String!
+  "Which of two ways of asking this person gets, A or B."
+  testGroup: String!
+  parts: [Part!]!
+  "What to say when saving fails. Sent along, because by then the server can't be asked."
+  ifSavingFails: String!
+  "How many presses each answer takes. Null when the screen asks nothing."
+  presses: Presses
+}
+
+"Null means that this screen has no way to give that answer."
+type Presses {
+  yes: Int
+  no: Int
+}
+
+"""
+One piece of a screen. New kinds of parts can be added at any time, because every part can also
+say itself in plain words. A client that doesn't know a kind shows those words.
+"""
+interface Part {
+  id: ID!
+  inWords: String!
+}
+
+type Heading implements Part {
+  id: ID!
+  inWords: String!
+  text: String!
+  "1 for the title of the screen, 2 for a heading below it."
+  level: Int!
+}
+
+type Text implements Part {
+  id: ID!
+  inWords: String!
+  text: String!
+}
+
+"One question about one purpose. Yes and no are one part, so no client can draw one without the other."
+type Choice implements Part {
+  id: ID!
+  inWords: String!
+  purpose: Purpose!
+  question: String!
+  "Lines to read before answering. Empty when they are behind a link instead."
+  details: [String!]!
+  options: [Option!]!
+  "What to say when somebody saves without having picked an answer."
+  ifMissing: String!
+}
+
+type Option {
+  answer: Answer!
+  label: String!
+  weight: Weight!
+  "True only if the person gave this answer before."
+  picked: Boolean!
+}
+
+type Button implements Part {
+  id: ID!
+  inWords: String!
+  label: String!
+  weight: Weight!
+  action: Action!
+}
+
+type Link implements Part {
+  id: ID!
+  inWords: String!
+  label: String!
+  opens: ScreenName!
+}
+
+enum Purpose {
+  "Sharing what somebody watches with ad partners, to pick ads."
+  ADS
+  "Counting which buttons somebody presses, to improve the app."
+  MEASUREMENT
+}
+
+enum Answer {
+  YES
+  NO
+}
+
+"How much something stands out."
+enum Weight {
+  PLAIN
+  STRONG
+}
+
+"An older client can't do an action it has never heard of. So a new one comes in a new kind of part."
+enum Action {
+  SAVE
+  BACK
+  YES_TO_ALL
+  NO_TO_ALL
+}
+
+type Setting {
+  purpose: Purpose!
+  on: Boolean!
+  why: Why!
+}
+
+enum Why {
+  NEVER_FOR_CHILDREN
+  NOT_ANSWERED_YET
+  WORDS_HAVE_CHANGED
+  SAID_YES
+  SAID_NO
+  BROWSER_SAID_NO
+  ON_UNTIL_NO
+}
+
+type RecordEntry {
+  purpose: Purpose!
+  answer: Answer!
+  cameFrom: Source!
+  "The question, in the words the person saw."
+  question: String!
+  textVersion: Int!
+  language: String!
+  region: Region!
+  testGroup: String!
+  client: String!
+  "ISO 8601, in UTC."
+  savedAt: String!
+}
+
+enum Source {
+  PERSON
+  "The browser sent Global Privacy Control, and the rule for this region counts that as a no."
+  BROWSER_SIGNAL
+}
+
+enum Region {
+  EU
+  UK
+  CALIFORNIA
+  "Anywhere we have no rule for. It gets the strictest one."
+  ELSEWHERE
+}
+
+input SaveAnswersInput {
+  "Made by the client once for each screen it shows. It is how a repeated submit is recognized."
+  submissionId: ID!
+  "The version of the words the person saw."
+  textVersion: Int!
+  "Which client this is, for example web 1.0."
+  client: String!
+  answers: [AnswerInput!]!
+}
+
+input AnswerInput {
+  purpose: Purpose!
+  answer: Answer!
+}
+
+type SavedAnswers {
+  "How many rows were added to the record. 0 when the same submission had arrived before."
+  added: Int!
+  settings: [Setting!]!
+}
+
+type RefusedExample {
+  name: String!
+  screen: Screen!
+  problems: [Problem!]!
+  "The same screen with the flaw taken out."
+  fixed: Screen!
+}
+
+type Problem {
+  rule: FairnessRule!
+  inWords: String!
+  "Where the rule comes from."
+  source: String!
+}
+
+"What the fairness check refuses."
+enum FairnessRule {
+  ANSWER_PICKED_IN_ADVANCE
+  NO_IS_MISSING
+  NO_TAKES_MORE_PRESSES
+  NO_LOOKS_WEAKER
+  NO_IS_NOT_A_NO
+}
