@@ -1,0 +1,220 @@
+/*
+  Halfmoon on a TV. Read from a sofa, so everything is sized by the width of the screen, one thing is lit
+  at a time, and nothing important sits near the edge, where some TVs cut the picture.
+*/
+:root {
+  --night: #0f2a30;
+  --text: #f3f8f6;
+  --soft: #bcd2d0;
+  --moon: #f3e3ad;
+  --fluid: #d9ea45;
+  --glide: 0.26s cubic-bezier(0.3, 0.9, 0.3, 1);
+  font: 400 1.55vw/1.38 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  color: var(--text);
+  background: var(--night);
+  scrollbar-width: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+/* Half a moon in the window. On the home page it sinks to make room for the films. */
+.moon {
+  position: fixed;
+  top: 50%;
+  right: -15vw;
+  width: 46vw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(90deg, var(--moon) 50%, #1c444c 50%);
+  translate: 0 -50%;
+  transition: translate 1.1s cubic-bezier(0.4, 0, 0.2, 1), opacity 1.1s;
+}
+
+[data-screen='FOOTER'] .moon {
+  opacity: 0.35;
+  translate: 0 26%;
+}
+
+main {
+  position: relative;
+  display: grid;
+  gap: 0.95vw;
+  align-content: center;
+  justify-items: start;
+  width: 56vw;
+  min-height: 100vh;
+  margin-left: 6vw;
+  padding: 1.3vw 0;
+}
+
+[data-screen='FOOTER'] main {
+  gap: 2vw;
+  width: 86vw;
+}
+
+h1 {
+  font-size: 3.9vw;
+  font-weight: 750;
+  line-height: 1.06;
+  letter-spacing: -0.022em;
+}
+
+h2 {
+  font-size: 2.2vw;
+  line-height: 1.22;
+}
+
+p {
+  color: var(--soft);
+  text-wrap: pretty;
+}
+
+section {
+  display: grid;
+  gap: 0.5vw;
+  width: 100%;
+  margin: 0.3vw 0 0.2vw;
+}
+
+/* The switch. Its knob rests in the middle until somebody pushes it to one side. */
+
+.halves {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 0.2vw;
+  border: 0.18vw solid var(--text);
+  border-radius: 1.1vw;
+}
+
+.halves:not(:has(:nth-child(2))) {
+  grid-template-columns: 1fr;
+}
+
+.halves::before,
+.halves::after {
+  position: absolute;
+  transition: all var(--glide);
+}
+
+.halves::before {
+  content: '';
+  inset: 0 calc(50% - 1.5vw);
+  background: var(--text);
+}
+
+/* The arrows on the knob, there until it has been moved. */
+.halves::after {
+  content: '◀ ▶' / '';
+  inset: 0 0;
+  display: grid;
+  place-items: center;
+  color: var(--night);
+  font-size: 0.95vw;
+  letter-spacing: -0.05em;
+}
+
+.halves[data-rests='left']::before {
+  inset: 0 50% 0 0;
+  border-radius: 0.9vw 0 0 0.9vw;
+}
+
+.halves[data-rests='right']::before {
+  inset: 0 0 0 50%;
+  border-radius: 0 0.9vw 0.9vw 0;
+}
+
+.halves:not([data-rests='middle'])::after {
+  opacity: 0;
+}
+
+.halves > * {
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-height: 4.4vw;
+  padding: 0.6vw 2.2vw;
+  font-size: 1.85vw;
+  font-weight: 650;
+  line-height: 1.2;
+  text-align: center;
+  transition: color var(--glide);
+}
+
+.halves > [aria-checked='true'] {
+  color: var(--night);
+}
+
+/* Buttons */
+
+button {
+  padding: 0.75vw 1.8vw;
+  border: 0.18vw solid var(--text);
+  border-radius: 1.1vw;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+}
+
+/* The ring shows where the remote is. The browser's own focus stays, just without a second outline. */
+
+#ring {
+  position: absolute;
+  margin: -0.42vw;
+  padding: 0.42vw;
+  box-sizing: content-box;
+  border-radius: 1.5vw;
+  box-shadow: 0 0 0 0.34vw var(--fluid);
+  pointer-events: none;
+  transition: all var(--glide);
+}
+
+:focus {
+  outline: none;
+}
+
+.missing:empty {
+  display: none;
+}
+
+.missing,
+.trouble {
+  color: var(--fluid);
+  font-weight: 650;
+}
+
+/* Home */
+
+ul {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 1.5vw;
+  width: 100%;
+  list-style: none;
+}
+
+img {
+  display: block;
+  width: 100%;
+  border-radius: 0.8vw;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition: none !important;
+  }
+}
