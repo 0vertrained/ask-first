@@ -1,0 +1,57 @@
+# Deutsch, Version 1. Zu diesen Worten gibt es Antworten, also ändern sie sich nie. Neue Worte sind Version 2.
+yes: "Ja"
+no: "Nein"
+
+opening:
+  heading: "Deine Daten, deine Wahl"
+  text: "Halfmoon funktioniert gleich, egal was du antwortest. Du kannst es dir jederzeit anders überlegen, unter „Deine Datenschutz-Auswahl“."
+  askingAgain: "Wir nutzen deine Daten jetzt anders und fragen dich deshalb noch einmal. Bis du antwortest, ist nichts davon an."
+
+choices:
+  heading: "Deine Datenschutz-Auswahl"
+  text: "Du kannst das jederzeit ändern. Halfmoon funktioniert in jedem Fall gleich."
+  offUntilYes: "Das ist aus, bis du Ja sagst."
+  onUntilNo: "Das ist an, bis du Nein sagst."
+  browserSaidNo: "Dein Browser bittet uns, deine Daten nicht weiterzugeben, also tun wir es nicht. Du änderst das, indem du Global Privacy Control in deinem Browser ausschaltest."
+
+footer:
+  browserSaidNo: "Widerspruch umgesetzt"
+
+child:
+  heading: "Hier gibt es nichts zu entscheiden"
+  text: "Dieses Profil gehört einem Kind. Wir sagen niemandem, was ein Kind schaut, und wir zählen nicht, welche Knöpfe es drückt."
+
+details:
+  link: "Was sich mit Ja oder Nein ändert"
+
+buttons:
+  save: "Antworten speichern"
+  back: "Zurück"
+  ifSavingFails: "Das ist nicht bei uns angekommen. Drück noch einmal, deine Antworten zählen nicht doppelt."
+
+questions:
+  ADS:
+    question: "Dürfen wir unseren Werbepartnern sagen, was du schaust?"
+    yes: "Ja, sagt es ihnen"
+    no: "Nein, sagt es nicht"
+    ifMissing: "Wähle Ja oder Nein. Beides ist in Ordnung."
+    whatChanges:
+      - "Mit Ja bekommen sie die Titel, die du schaust, und den Tag, aber nicht deinen Namen. Danach suchen sie deine Werbung aus."
+      - "Mit Nein siehst du genauso viel Werbung. Sie richtet sich nur nicht danach, was du schaust."
+      - "Wenn du es dir anders überlegst, hören wir damit auf."
+  MEASUREMENT:
+    question: "Dürfen wir zählen, welche Knöpfe du drückst?"
+    yes: "Ja, zählt mit"
+    no: "Nein, zählt nicht"
+    ifMissing: "Wähle Ja oder Nein. Beides ist in Ordnung."
+    whatChanges:
+      - "Mit Ja sehen wir, wo Leute in der App nicht weiterkommen, und können es verbessern."
+      - "Mit Nein zählen wir nichts, und die App funktioniert genauso."
+      - "Die Zahlen bleiben bei uns."
+
+# Nur für den Teil aus der Zukunft, siehe schema-next/facts.graphqls.
+facts:
+  sentence: "Halfmoon fragt dich das, sonst niemand. Wir behalten deine Antwort, solange du dieses Profil hast."
+  rows:
+    "Wer fragt": "Halfmoon, sonst niemand"
+    "Wie lange wir deine Antwort behalten": "Solange du dieses Profil hast"

@@ -1,0 +1,57 @@
+# Español, versión 1. Hay respuestas a estas palabras, así que nunca cambian. Las palabras nuevas son la versión 2.
+yes: "Sí"
+no: "No"
+
+opening:
+  heading: "Tus datos, tú eliges"
+  text: "Halfmoon funciona igual respondas lo que respondas. Puedes cambiar de opinión cuando quieras en «Tus opciones de privacidad»."
+  askingAgain: "Ahora usamos tus datos de otra manera, por eso te preguntamos otra vez. Hasta que respondas, no hay nada activado."
+
+choices:
+  heading: "Tus opciones de privacidad"
+  text: "Puedes cambiarlas cuando quieras. Halfmoon funciona igual en cualquier caso."
+  offUntilYes: "Está desactivado hasta que digas que sí."
+  onUntilNo: "Está activado hasta que digas que no."
+  browserSaidNo: "Tu navegador nos pide que no compartamos tus datos, así que no lo hacemos. Para cambiarlo, desactiva Global Privacy Control en tu navegador."
+
+footer:
+  browserSaidNo: "Solicitud de exclusión respetada"
+
+child:
+  heading: "Aquí no hay nada que elegir"
+  text: "Este perfil es de un menor. No le decimos a nadie lo que ve ni contamos los botones que pulsa."
+
+details:
+  link: "Qué cambia con un sí o con un no"
+
+buttons:
+  save: "Guardar mis respuestas"
+  back: "Volver"
+  ifSavingFails: "No nos ha llegado. Pulsa otra vez, tus respuestas no contarán dos veces."
+
+questions:
+  ADS:
+    question: "¿Podemos decir a nuestros socios publicitarios lo que ves?"
+    yes: "Sí, se puede decir"
+    no: "No, no se puede decir"
+    ifMissing: "Elige sí o no. Las dos respuestas están bien."
+    whatChanges:
+      - "Con un sí, reciben los títulos que ves y el día, pero no tu nombre. Con eso eligen tus anuncios."
+      - "Con un no, ves la misma cantidad de anuncios, pero no dependen de lo que ves."
+      - "Si cambias de opinión, dejamos de hacerlo."
+  MEASUREMENT:
+    question: "¿Podemos contar qué botones pulsas?"
+    yes: "Sí, se pueden contar"
+    no: "No, no se pueden contar"
+    ifMissing: "Elige sí o no. Las dos respuestas están bien."
+    whatChanges:
+      - "Con un sí, vemos dónde se atasca la gente en la aplicación y podemos arreglarlo."
+      - "Con un no, no contamos nada y la aplicación funciona igual."
+      - "Los recuentos se quedan en Halfmoon."
+
+# Solo para la parte del futuro, véase schema-next/facts.graphqls.
+facts:
+  sentence: "Esto te lo pregunta Halfmoon y nadie más. Guardamos tu respuesta mientras tengas este perfil."
+  rows:
+    "Quién pregunta": "Halfmoon y nadie más"
+    "Cuánto tiempo guardamos tu respuesta": "Mientras tengas este perfil"

@@ -1,0 +1,17 @@
+region,kind,purpose,no answer yet,said yes,said no,yes to old words,no to old words,no from the browser
+EU,ADULT,ADS,asks,on,off,asks,asks,off
+EU,ADULT,MEASUREMENT,asks,on,off,asks,asks,off
+EU,CHILD,ADS,off,off,off,off,off,off
+EU,CHILD,MEASUREMENT,off,off,off,off,off,off
+UK,ADULT,ADS,asks,on,off,asks,asks,off
+UK,ADULT,MEASUREMENT,asks,on,off,asks,asks,off
+UK,CHILD,ADS,off,off,off,off,off,off
+UK,CHILD,MEASUREMENT,off,off,off,off,off,off
+CALIFORNIA,ADULT,ADS,on,on,off,on,off,off
+CALIFORNIA,ADULT,MEASUREMENT,on,on,off,on,off,off
+CALIFORNIA,CHILD,ADS,off,off,off,off,off,off
+CALIFORNIA,CHILD,MEASUREMENT,off,off,off,off,off,off
+ELSEWHERE,ADULT,ADS,asks,on,off,asks,asks,off
+ELSEWHERE,ADULT,MEASUREMENT,asks,on,off,asks,asks,off
+ELSEWHERE,CHILD,ADS,off,off,off,off,off,off
+ELSEWHERE,CHILD,MEASUREMENT,off,off,off,off,off,off

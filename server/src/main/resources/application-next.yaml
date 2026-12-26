@@ -1,0 +1,8 @@
+# The server of tomorrow, switched on with SPRING_PROFILES_ACTIVE=next. It knows one more kind of part
+# and sends it to clients that have never heard of it.
+ask-first:
+  next-part: true
+
+dgs.graphql.schema-locations:
+  - classpath*:schema/**/*.graphql*
+  - classpath*:schema-next/**/*.graphql*

@@ -1,0 +1,57 @@
+# For WordsLibraryTest. Version 2 asks something else about ads and the same about buttons.
+yes: "Yes"
+no: "No"
+
+opening:
+  heading: "Your data, your choice"
+  text: "Halfmoon works the same whatever you answer. You can change your mind at any time under “Your privacy choices”."
+  askingAgain: "We now use your data in a different way, so we are asking you again. Until you answer, nothing is on."
+
+choices:
+  heading: "Your privacy choices"
+  text: "You can change these at any time. Halfmoon works the same either way."
+  offUntilYes: "This is off until you say yes."
+  onUntilNo: "This is on until you say no."
+  browserSaidNo: "Your browser asks us not to share your data, so we don't. To change this, turn off Global Privacy Control in your browser."
+
+footer:
+  browserSaidNo: "Opt-out request honored"
+
+child:
+  heading: "Nothing to choose here"
+  text: "This profile belongs to a child. We don't tell anyone what a child watches, and we don't count which buttons a child presses."
+
+details:
+  link: "What changes with a yes or a no"
+
+buttons:
+  save: "Save my answers"
+  back: "Back"
+  ifSavingFails: "That didn't reach us. Press the button again, your answers won't count twice."
+
+questions:
+  ADS:
+    question: "May we tell our ad partners what you watch and search for?"
+    yes: "Yes, tell them"
+    no: "No, don't tell them"
+    ifMissing: "Pick yes or no. Both answers are fine."
+    whatChanges:
+      - "With a yes, they get the titles you watch and the day, but not your name. They use them to pick your ads."
+      - "With a no, you see the same number of ads. They just don't follow what you watch."
+      - "If you change your mind, we stop."
+  MEASUREMENT:
+    question: "May we count which buttons you press?"
+    yes: "Yes, count them"
+    no: "No, don't count them"
+    ifMissing: "Pick yes or no. Both answers are fine."
+    whatChanges:
+      - "With a yes, we see where people get stuck in the app, and we can fix it."
+      - "With a no, we count nothing, and the app works the same."
+      - "The counts stay with us."
+
+# Only used by the part from the future, see schema-next/facts.graphqls.
+facts:
+  sentence: "Halfmoon asks you this, nobody else. We keep your answer for as long as you have this profile."
+  rows:
+    "Who asks": "Halfmoon, nobody else"
+    "How long we keep your answer": "As long as you have this profile"
