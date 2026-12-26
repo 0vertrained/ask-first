@@ -1,0 +1,52 @@
+# Everything a client needs to draw a screen. The web page and the TV ask for the same.
+fragment Parts on Screen {
+  name
+  textVersion
+  language
+  ifSavingFails
+  parts {
+    __typename
+    id
+    inWords
+    ... on Heading {
+      text
+      level
+    }
+    ... on Text {
+      text
+    }
+    ... on Choice {
+      purpose
+      question
+      details
+      ifMissing
+      options {
+        answer
+        label
+        weight
+        picked
+      }
+    }
+    ... on Button {
+      label
+      weight
+      action
+    }
+    ... on Link {
+      label
+      opens
+    }
+  }
+}
+
+query GetScreen($name: ScreenName!) {
+  screen(name: $name) {
+    ...Parts
+  }
+}
+
+mutation SaveAnswers($input: SaveAnswersInput!) {
+  saveAnswers(input: $input) {
+    added
+  }
+}

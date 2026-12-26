@@ -1,0 +1,26 @@
+{
+  "name": "ask-first-client",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "types": "graphql-codegen --config codegen.ts",
+    "check": "npm run types && tsc --noEmit && node scripts/schema-check.mjs && vitest run",
+    "build": "vite build && node scripts/size-check.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "6.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@graphql-codegen/cli": "8.0.0",
+    "@graphql-codegen/client-preset": "7.0.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "graphql": "17.1.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

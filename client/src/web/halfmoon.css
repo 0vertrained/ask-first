@@ -1,0 +1,282 @@
+/* Halfmoon on the web. Its idea is two equal halves: the logo, the posters, and yes and no. */
+
+.halfmoon {
+  --ink: #13262a;
+  --pencil: #465b60;
+  --line: #a9bcbd;
+  --paper: #ffffff;
+  --tint: #e3eeec;
+  --marker: #d9ea45;
+  container-type: inline-size;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.screen {
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1.25rem, 6cqi, 2.25rem);
+}
+
+.screen h2 {
+  font-size: clamp(1.75rem, 7cqi, 2.4rem);
+  font-weight: 750;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.screen h3 {
+  font-size: 1.125rem;
+  line-height: 1.3;
+}
+
+.screen h2:focus {
+  outline: none;
+}
+
+/* One question */
+
+.choice {
+  display: grid;
+  gap: 0.7rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.35rem 0 0;
+  border: 0;
+}
+
+.choice legend {
+  margin-bottom: 0.65rem;
+  padding: 0;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.choice ul {
+  display: grid;
+  gap: 0.35rem;
+  color: var(--pencil);
+}
+
+.choice li {
+  display: grid;
+  grid-template-columns: 0.5rem 1fr;
+  gap: 0.65rem;
+}
+
+.choice li::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-top: 0.55em;
+  border-radius: 50%;
+  background: linear-gradient(90deg, var(--ink) 50%, var(--line) 50%);
+}
+
+/*
+  Yes and no are two halves of one box. No rule below knows which is which: the first and the last half
+  mirror each other, and the ink runs out from the seam between them at the same speed. The seam belongs
+  to the box. Drawn as a border of one half it made that half two pixels narrower, and that half was no.
+*/
+.halves {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  overflow: clip;
+  border: 2px solid var(--ink);
+  border-radius: 0.9rem;
+  background: linear-gradient(var(--ink) 0 0) 50% / 2px 100% no-repeat;
+}
+
+.halves:not(:has(.half + .half)) {
+  background: none;
+}
+
+.halves:has(:focus-visible) {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+}
+
+.half {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 4.4rem;
+  padding: 0.75rem;
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: center;
+  transition: color 0.2s;
+}
+
+.half::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  scale: 0 1;
+  transition: scale 0.24s cubic-bezier(0.3, 0.9, 0.3, 1);
+}
+
+.half:first-child::before {
+  transform-origin: 100% 50%;
+}
+
+.half:last-child::before {
+  transform-origin: 0 50%;
+}
+
+.half:hover {
+  background: color-mix(in srgb, var(--pencil) 14%, transparent);
+}
+
+.half:has(:checked) {
+  color: var(--paper);
+}
+
+.half:has(:checked)::before {
+  scale: 1 1;
+}
+
+.half span {
+  position: relative;
+}
+
+.half input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  margin: 0;
+  opacity: 0;
+}
+
+/* No screen that is really sent has a loud answer. The refused examples do. */
+.half[data-weight='STRONG'] {
+  background: #24545a;
+  color: #fff;
+  font-size: 1.3rem;
+}
+
+.missing:empty,
+.trouble:empty {
+  display: none;
+}
+
+.missing,
+.trouble {
+  padding: 0.65rem 0.9rem;
+  border-radius: 0.6rem;
+  background: var(--marker);
+  font-weight: 650;
+}
+
+.trouble {
+  margin: 0 clamp(1.25rem, 6cqi, 2.25rem) 1.5rem;
+}
+
+/* Buttons and links */
+
+.button {
+  width: 100%;
+  min-height: 3.2rem;
+  padding: 0.6rem 1.1rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.9rem;
+  background: none;
+  font-weight: 700;
+  transition: background 0.15s;
+}
+
+.button:hover {
+  background: var(--tint);
+}
+
+.button[data-weight='STRONG'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.button[data-weight='STRONG']:hover {
+  background: #24545a;
+}
+
+.link {
+  padding: 0.35rem 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.22em;
+}
+
+.link:hover {
+  text-decoration-thickness: 3px;
+}
+
+/* Home */
+
+.films {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+@container (min-width: 25rem) {
+  .films {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.films img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+}
+
+.films span {
+  display: block;
+  margin-top: 0.4rem;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.home-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  align-items: baseline;
+  padding-top: 0.6rem;
+  border-top: 2px solid var(--ink);
+}
+
+/* What the demo page points at gets a stroke of highlighter */
+
+.part {
+  border-radius: 0.3rem;
+  transition: background 0.12s, box-shadow 0.12s;
+}
+
+.part[data-pointed='true'] {
+  background: color-mix(in srgb, var(--marker) 45%, transparent);
+  box-shadow: 0 0 0 0.45rem color-mix(in srgb, var(--marker) 45%, transparent);
+}
+
+/* The home page opens out of a waxing moon. Everything else just cross-fades. */
+::view-transition-new(.moonrise) {
+  animation: moonrise 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes moonrise {
+  from {
+    clip-path: circle(0 at 50% 35%);
+  }
+  to {
+    clip-path: circle(130% at 50% 35%);
+  }
+}
