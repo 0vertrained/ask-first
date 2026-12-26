@@ -19,7 +19,9 @@ export function Page() {
   const [device, setDevice] = useState<'web' | 'tv'>('web')
   const [signal, setSignal] = useState(false)
   const [behind, setBehind] = useState<LookBehindQuery | null>(null)
-  const [pointedAt, setPointedAt] = useState<string | null>(null)
+  // Pointing at the list marks the part on the screen. Using the screen only marks the line in the list.
+  const [onList, setOnList] = useState<string | null>(null)
+  const [onScreen, setOnScreen] = useState<string | null>(null)
 
   useEffect(() => {
     getPeople().then(setPeople)
@@ -28,13 +30,17 @@ export function Page() {
 
   // The clients ask for their screens themselves. This asks once more, for everything around them.
   const lookBehind = useCallback((name: ScreenName) => {
-    setPointedAt(null)
+    setOnList(null)
+    setOnScreen(null)
     ask(LookBehindDocument, { name }).then(setBehind)
   }, [])
 
-  function switchSignal(on: boolean) {
-    sendDemoSignal(on)
-    setSignal(on)
+  /** Only the browser on the web sends the signal. A TV has none, so the panels don't send it either while it is on. */
+  function change(next: { signal?: boolean; device?: 'web' | 'tv' }) {
+    const now = { signal, device, ...next }
+    sendDemoSignal(now.signal && now.device === 'web')
+    setSignal(now.signal)
+    setDevice(now.device)
   }
 
   const name = me?.name ?? 'Somebody'
@@ -79,25 +85,6 @@ export function Page() {
               </label>
             ))}
           </div>
-          <label className="signal">
-            <input type="checkbox" role="switch" checked={signal} onChange={(event) => switchSignal(event.target.checked)} />
-            <span>
-              <b>Browser asks not to share data</b>
-              <span className="about">It sends Global Privacy Control. In California that is a no.</span>
-            </span>
-          </label>
-          <Pair
-            label="The test: two ways to ask"
-            value={me?.testGroup}
-            options={[
-              { value: 'A', text: 'A, details behind a link' },
-              { value: 'B', text: 'B, details on the screen' },
-            ]}
-            onChange={(group) => me && signIn(me.id, true, group).then(setMe)}
-          />
-          <button type="button" className="wall-button" onClick={() => me && signIn(me.id, true, me.testGroup).then(setMe)}>
-            Start over as a new {name}
-          </button>
         </section>
 
         <section className="device" aria-label={`What ${name} sees`}>
@@ -108,11 +95,11 @@ export function Page() {
               { value: 'web', text: 'The web' },
               { value: 'tv', text: 'A TV' },
             ]}
-            onChange={setDevice}
+            onChange={(device) => change({ device })}
           />
           {visit && device === 'web' && (
             <Frame arriving>
-              <Halfmoon key={visit} onShow={lookBehind} pointedAt={pointedAt} onPoint={setPointedAt} />
+              <Halfmoon key={visit} onShow={lookBehind} pointedAt={onList} onPoint={setOnScreen} />
             </Frame>
           )}
           {visit && device === 'tv' && <Tv key={visit} onShow={lookBehind} />}
@@ -130,6 +117,29 @@ export function Page() {
           </p>
         </section>
 
+        <section className="options" aria-labelledby="options">
+          <h2 id="options">Change something</h2>
+          <label className="signal">
+            <input type="checkbox" role="switch" checked={signal} onChange={(event) => change({ signal: event.target.checked })} />
+            <span>
+              <b>Browser asks not to share data</b>
+              <span className="about">It sends Global Privacy Control. In California that is a no.</span>
+            </span>
+          </label>
+          <Pair
+            label="Two ways to ask, for the test"
+            value={me?.testGroup}
+            options={[
+              { value: 'A', text: 'A, details behind a link' },
+              { value: 'B', text: 'B, details on the screen' },
+            ]}
+            onChange={(group) => me && signIn(me.id, true, group).then(setMe)}
+          />
+          <button type="button" className="wall-button" onClick={() => me && signIn(me.id, true, me.testGroup).then(setMe)}>
+            Start over as a new {name}
+          </button>
+        </section>
+
         <section className="behind" aria-labelledby="sent">
           <h2 id="sent">What the server sent</h2>
           {screen && (
@@ -138,7 +148,7 @@ export function Page() {
                 Screen {screen.name}, words {screen.language} {screen.textVersion}, test group {screen.testGroup}.
                 {device === 'web' && ' Point at a line to find it on the screen.'}
               </p>
-              <Sent screen={screen} pointedAt={pointedAt} onPoint={setPointedAt} />
+              <Sent parts={screen.parts} pointedAt={onScreen ?? onList} onPoint={setOnList} />
             </>
           )}
         </section>

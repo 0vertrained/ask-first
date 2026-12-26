@@ -5,14 +5,16 @@ import askfirst.people.Person;
 import askfirst.people.Visitor;
 import askfirst.record.AnswerRecord;
 import askfirst.record.StoredAnswer;
+import askfirst.record.Ticket;
+import askfirst.record.Tickets;
 import askfirst.rules.Decision;
 import askfirst.rules.Rule;
 import askfirst.rules.RuleTable;
-import askfirst.screens.TestGroup;
 import askfirst.screens.WordsLibrary;
 import askfirst.types.Answer;
 import askfirst.types.AnswerInput;
 import askfirst.types.Purpose;
+import askfirst.types.RuleMode;
 import askfirst.types.SaveAnswersInput;
 import askfirst.types.Source;
 import java.nio.charset.StandardCharsets;
@@ -28,11 +30,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class Answers {
 
     private final AnswerRecord record;
+    private final Tickets tickets;
     private final RuleTable rules;
     private final WordsLibrary words;
 
-    public Answers(AnswerRecord record, RuleTable rules, WordsLibrary words) {
+    public Answers(AnswerRecord record, Tickets tickets, RuleTable rules, WordsLibrary words) {
         this.record = record;
+        this.tickets = tickets;
         this.rules = rules;
         this.words = words;
     }
@@ -42,34 +46,33 @@ public class Answers {
         Map<Purpose, Decision> decisions = new EnumMap<>(Purpose.class);
         for (Purpose purpose : Purpose.values()) {
             StoredAnswer answer = newest.get(purpose);
-            boolean wordsHaveChanged = answer != null && words.changedSince(answer.textVersion(), answer.language(), purpose);
-            decisions.put(purpose, Decision.about(ruleFor(person, purpose), answer, wordsHaveChanged));
+            Ticket ticket = answer == null ? null : answer.ticket();
+            decisions.put(purpose, Decision.about(ruleFor(person, purpose), answer, ticket != null && isOutdated(ticket, purpose)));
         }
         return decisions;
     }
 
     /**
-     * Stores the answers of one screen, all of them or none.
+     * Stores the answers to one screen, all of them or none.
      *
      * @return how many rows were added, 0 when this submission had arrived before
      */
     @Transactional
     public int save(Visitor visitor, SaveAnswersInput input) {
-        UUID submission = submissionId(input);
-        if (input.getClient().isBlank() || input.getClient().length() > 40) {
-            throw new Refusal(Refusal.Code.MALFORMED, "The name of the client needs 1 to 40 characters");
-        }
-        if (!words.hasVersion(input.getTextVersion())) {
-            throw new Refusal(Refusal.Code.UNKNOWN_WORDS, "There are no words with version " + input.getTextVersion());
-        }
+        refuseIfMalformed(input);
+        Person person = visitor.person();
+        UUID submission = uuid(input.getSubmissionId());
+        Ticket ticket = tickets.find(person, uuid(input.getTicket())).orElseThrow(
+                () -> new Refusal(Refusal.Code.NOT_ALLOWED, "This person was never shown such a screen"));
+        input.getAnswers().forEach(answer -> refuseIfNotAllowed(visitor, ticket, answer));
+
         int added = 0;
         for (AnswerInput answer : input.getAnswers()) {
-            refuseIfNotAllowed(visitor, answer);
-            StoredAnswer row = row(visitor.person(), answer.getPurpose(), answer.getAnswer(), Source.PERSON,
-                    input.getTextVersion(), input.getClient());
-            if (record.add(visitor.person(), submission, row)) {
+            StoredAnswer row = new StoredAnswer(answer.getPurpose(), answer.getAnswer(), Source.PERSON, ticket,
+                    person.region(), ruleFor(person, answer.getPurpose()).mode(), input.getClient(), null);
+            if (record.add(person, submission, row)) {
                 added++;
-            } else if (!record.holds(visitor.person(), submission, answer.getPurpose(), answer.getAnswer())) {
+            } else if (!record.holds(person, submission, answer.getPurpose(), answer.getAnswer())) {
                 throw new Refusal(Refusal.Code.SUBMISSION_REUSED,
                         "This submission was already used for a different answer");
             }
@@ -77,23 +80,30 @@ public class Answers {
         return added;
     }
 
-    private static UUID submissionId(SaveAnswersInput input) {
-        try {
-            return UUID.fromString(input.getSubmissionId());
-        } catch (IllegalArgumentException e) {
-            throw new Refusal(Refusal.Code.MALFORMED, "The submission id has to be a UUID");
+    private static void refuseIfMalformed(SaveAnswersInput input) {
+        if (input.getClient().isBlank() || input.getClient().length() > 40) {
+            throw new Refusal(Refusal.Code.MALFORMED, "The name of the client needs 1 to 40 characters");
+        }
+        List<Purpose> purposes = input.getAnswers().stream().map(AnswerInput::getPurpose).toList();
+        if (purposes.isEmpty() || purposes.stream().distinct().count() < purposes.size()) {
+            throw new Refusal(Refusal.Code.MALFORMED, "A submission needs one answer for each question, and at least one");
         }
     }
 
-    /** The question may not have been on the screen at all, so the rules are checked again here. */
-    private void refuseIfNotAllowed(Visitor visitor, AnswerInput answer) {
-        Rule rule = ruleFor(visitor.person(), answer.getPurpose());
-        if (rule.mode() == Rule.Mode.NEVER) {
-            throw new Refusal(Refusal.Code.NOT_ALLOWED, "This profile is never asked about " + answer.getPurpose());
+    private void refuseIfNotAllowed(Visitor visitor, Ticket ticket, AnswerInput answer) {
+        Purpose purpose = answer.getPurpose();
+        Rule rule = ruleFor(visitor.person(), purpose);
+        if (!ticket.purposes().contains(purpose) || rule.mode() == RuleMode.NEVER) {
+            throw new Refusal(Refusal.Code.NOT_ALLOWED, "This person wasn't asked about " + purpose);
         }
-        boolean browserAlreadySaidNo = visitor.browserSaysNo() && rule.browserSignalIsANo();
-        if (browserAlreadySaidNo && answer.getAnswer() == Answer.YES) {
-            throw new Refusal(Refusal.Code.NOT_ALLOWED, "The browser says no to " + answer.getPurpose());
+        // A no is taken from any screen, however old. A yes has to be a yes to what holds today.
+        if (answer.getAnswer() == Answer.YES) {
+            if (visitor.browserSaysNo() && rule.browserSignalIsANo()) {
+                throw new Refusal(Refusal.Code.NOT_ALLOWED, "The browser says no to " + purpose);
+            }
+            if (isOutdated(ticket, purpose)) {
+                throw new Refusal(Refusal.Code.OUTDATED, "The question about " + purpose + " says something else by now");
+            }
         }
     }
 
@@ -106,23 +116,30 @@ public class Answers {
         List<StoredAnswer> all = record.all(person);
         Map<Purpose, StoredAnswer> newest = AnswerRecord.newestOf(all);
         for (Purpose purpose : Purpose.values()) {
+            Rule rule = ruleFor(person, purpose);
             boolean alreadyNo = newest.containsKey(purpose) && newest.get(purpose).answer() == Answer.NO;
-            if (ruleFor(person, purpose).browserSignalIsANo() && !alreadyNo) {
+            if (rule.browserSignalIsANo() && !alreadyNo) {
                 // A browser sends many requests at once. They all work out the same id, so one row is added.
-                String name = "browser signal/" + person.id() + "/" + all.size();
-                UUID submission = UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8));
-                record.add(person, submission,
-                        row(person, purpose, Answer.NO, Source.BROWSER_SIGNAL, words.newestVersion(), "Sec-GPC header"));
+                UUID submission = UUID.nameUUIDFromBytes(("browser signal " + all.size()).getBytes(StandardCharsets.UTF_8));
+                record.add(person, submission, new StoredAnswer(purpose, Answer.NO, Source.BROWSER_SIGNAL, null,
+                        person.region(), rule.mode(), "Sec-GPC header", null));
             }
         }
     }
 
-    private StoredAnswer row(Person person, Purpose purpose, Answer answer, Source source, int version, String client) {
-        return new StoredAnswer(purpose, answer, source, version, words.languageFor(person.language()),
-                person.region(), TestGroup.of(person.id()), client, null);
+    private boolean isOutdated(Ticket ticket, Purpose purpose) {
+        return words.changedSince(ticket.textVersion(), ticket.language(), purpose);
     }
 
     private Rule ruleFor(Person person, Purpose purpose) {
         return rules.ruleFor(person.region(), person.kind(), purpose);
+    }
+
+    private static UUID uuid(String id) {
+        try {
+            return UUID.fromString(id);
+        } catch (IllegalArgumentException e) {
+            throw new Refusal(Refusal.Code.MALFORMED, "Tickets and submission ids are UUIDs");
+        }
     }
 }

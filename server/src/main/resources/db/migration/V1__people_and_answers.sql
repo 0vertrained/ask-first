@@ -16,6 +16,20 @@ CREATE TABLE demo_session (
     person_id  text NOT NULL REFERENCES person (id)
 );
 
+-- Every screen with a question that was handed out: what it asked, in which words, and when. Only
+-- screens that passed the fairness check get a ticket.
+CREATE TABLE ticket (
+    id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    person_id     text NOT NULL REFERENCES person (id),
+    screen        text NOT NULL,
+    purposes      text[] NOT NULL,
+    text_version  integer NOT NULL,
+    language      text NOT NULL,
+    test_group    text NOT NULL,
+    shown_at      timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (id, person_id)
+);
+
 -- Every answer ever given. Rows are only added. The newest row for a purpose is the one that counts.
 CREATE TABLE answer (
     id             bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -23,22 +37,26 @@ CREATE TABLE answer (
     purpose        text NOT NULL CHECK (purpose IN ('ADS', 'MEASUREMENT')),
     answer         text NOT NULL CHECK (answer IN ('YES', 'NO')),
     came_from      text NOT NULL CHECK (came_from IN ('PERSON', 'BROWSER_SIGNAL')),
-    text_version   integer NOT NULL,
-    language       text NOT NULL,
+    ticket_id      uuid,
     region         text NOT NULL,
-    test_group     text NOT NULL,
+    rule           text NOT NULL,
     client         text NOT NULL CHECK (length(client) BETWEEN 1 AND 40),
     submission_id  uuid NOT NULL,
     saved_at       timestamptz NOT NULL DEFAULT now(),
-    -- The same submission can arrive twice, for example after a lost connection. It counts once.
-    UNIQUE (submission_id, purpose)
+    -- The same submission can arrive twice, for example after a lost connection. It counts once. The
+    -- person is part of this, so nobody can use up an id that somebody else needs.
+    UNIQUE (person_id, submission_id, purpose),
+    -- A person answers a screen that was shown to them and to nobody else. A browser answers none.
+    FOREIGN KEY (ticket_id, person_id) REFERENCES ticket (id, person_id),
+    CHECK ((came_from = 'PERSON') = (ticket_id IS NOT NULL))
 );
 
 CREATE INDEX answer_newest ON answer (person_id, purpose, id DESC);
+CREATE INDEX ticket_of_person ON ticket (person_id);
 
--- The server signs in to the database as ask_first_app. That user can add answers and read them.
--- It has no right to change or delete one, so no bug in the server can rewrite the record.
-GRANT SELECT, INSERT ON person, demo_session, answer TO ask_first_app;
+-- The server signs in to the database as ask_first_app. That user can add rows and read them. It has no
+-- right to change or delete one, so no bug in the server can rewrite the record.
+GRANT SELECT, INSERT ON person, demo_session, ticket, answer TO ask_first_app;
 
 INSERT INTO person (id, name, home, region, kind, language, demo_place) VALUES
     ('owen',   'Owen',   'London',      'UK',         'ADULT', 'en', 1),

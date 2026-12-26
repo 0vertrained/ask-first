@@ -8,6 +8,9 @@ import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -27,7 +30,7 @@ class AskFirstApiTest {
         assertThat(ids(anna.screen("OPENING"))).contains("ads", "measurement", "save");
         assertThat(why(anna)).containsExactly("off NOT_ANSWERED_YET", "off NOT_ANSWERED_YET");
 
-        anna.save(UUID.randomUUID(), Map.of("ADS", "NO", "MEASUREMENT", "YES"));
+        anna.answer("OPENING", Map.of("ADS", "NO", "MEASUREMENT", "YES"));
 
         assertThat(anna.screen("OPENING").at("/data/screen").isNull()).isTrue();
         assertThat(why(anna)).containsExactly("off SAID_NO", "on SAID_YES");
@@ -36,10 +39,10 @@ class AskFirstApiTest {
     @Test
     void takingAYesBackIsAsEasyAsGivingIt() {
         Browser owen = signedIn("owen", false);
-        owen.save(UUID.randomUUID(), Map.of("ADS", "YES", "MEASUREMENT", "YES"));
+        owen.answer("OPENING", Map.of("ADS", "YES", "MEASUREMENT", "YES"));
 
         JsonNode presses = owen.screen("CHOICES").at("/data/screen/presses");
-        owen.save(UUID.randomUUID(), Map.of("ADS", "NO", "MEASUREMENT", "NO"));
+        owen.answer("CHOICES", Map.of("ADS", "NO", "MEASUREMENT", "NO"));
 
         assertThat(presses.get("yes").asInt()).isEqualTo(3);
         assertThat(presses.get("no").asInt()).isEqualTo(3);
@@ -54,7 +57,7 @@ class AskFirstApiTest {
         assertThat(carmen.screen("OPENING").at("/data/screen").isNull()).isTrue();
         assertThat(why(carmen)).containsExactly("on ON_UNTIL_NO", "on ON_UNTIL_NO");
 
-        carmen.save(UUID.randomUUID(), Map.of("ADS", "NO", "MEASUREMENT", "NO"));
+        carmen.answer("CHOICES", Map.of("ADS", "NO", "MEASUREMENT", "NO"));
 
         assertThat(why(carmen)).containsExactly("off SAID_NO", "off SAID_NO");
     }
@@ -63,9 +66,9 @@ class AskFirstApiTest {
     @Test
     void theBrowsersNoAlsoCountsOnHerTvAndIsShownThere() {
         Browser laptop = new Browser(port, true);
-        String carmen = laptop.signInAsNew("carmen");
+        laptop.signInAsNew("carmen");
         Browser tv = new Browser(port, false);
-        tv.signInAs(carmen);
+        tv.signInAs(laptop.id());
 
         assertThat(why(laptop)).containsExactly("off BROWSER_SAID_NO", "on ON_UNTIL_NO");
         assertThat(why(tv)).containsExactly("off BROWSER_SAID_NO", "on ON_UNTIL_NO");
@@ -86,24 +89,23 @@ class AskFirstApiTest {
     void aChildIsAskedNothingAndCannotAnswer() {
         Browser theo = signedIn("theo", false);
 
-        JsonNode answer = theo.save(UUID.randomUUID(), Map.of("ADS", "YES"));
-
         assertThat(theo.screen("OPENING").at("/data/screen").isNull()).isTrue();
         assertThat(ids(theo.screen("CHOICES"))).containsExactly("title", "intro", "back");
-        assertThat(answer.at("/errors/0/extensions/code").asString()).isEqualTo("NOT_ALLOWED");
+        assertThat(theo.screen("CHOICES").at("/data/screen/ticket").isNull()).as("no question, no ticket").isTrue();
         assertThat(why(theo)).containsExactly("off NEVER_FOR_CHILDREN", "off NEVER_FOR_CHILDREN");
     }
 
     @Test
     void theRecordSaysWhatWasAskedAndUnderWhichCircumstances() {
         Browser lucia = signedIn("lucia", false);
-        lucia.save(UUID.randomUUID(), Map.of("ADS", "NO"));
+        lucia.answer("OPENING", Map.of("ADS", "NO"));
 
         JsonNode entry = lucia.record().get(0);
 
         assertThat(entry.get("question").asString()).isEqualTo("¿Podemos decir a nuestros socios publicitarios lo que ves?");
         assertThat(entry.get("language").asString()).isEqualTo("es");
         assertThat(entry.get("region").asString()).isEqualTo("EU");
+        assertThat(entry.get("rule").asString()).isEqualTo("ASK_FIRST");
         assertThat(entry.get("textVersion").asInt()).isEqualTo(1);
         assertThat(entry.get("client").asString()).isEqualTo("test 1.0");
         assertThat(entry.get("testGroup").asString()).isIn("A", "B");
@@ -111,14 +113,18 @@ class AskFirstApiTest {
     }
 
     @Test
-    void theDownloadHoldsTheSameRecord() {
+    void theDownloadHoldsEverythingThatIsStoredAboutThePerson() {
         Browser lucia = signedIn("lucia", false);
-        lucia.save(UUID.randomUUID(), Map.of("ADS", "NO", "MEASUREMENT", "YES"));
+        lucia.answer("OPENING", Map.of("ADS", "NO", "MEASUREMENT", "YES"));
 
         HttpResponse<String> file = lucia.get("/my-record.json");
 
         assertThat(file.headers().firstValue("Content-Disposition")).hasValueSatisfying(v -> assertThat(v).contains("my-record.json"));
-        assertThat(new tools.jackson.databind.json.JsonMapper().readTree(file.body()).get("answers")).isEqualTo(lucia.record());
+        JsonNode everything = new tools.jackson.databind.json.JsonMapper().readTree(file.body());
+        assertThat(everything.at("/person/name").asString()).isEqualTo("Lucía");
+        assertThat(everything.get("screensShown")).hasSize(1);
+        assertThat(everything.get("answers")).hasSize(2);
+        assertThat(everything.at("/answers/0/question")).isEqualTo(lucia.record().at("/0/question"));
     }
 
     @Test
@@ -130,34 +136,38 @@ class AskFirstApiTest {
     }
 
     @Test
-    void wordsThatNeverExistedAreRefused() {
+    void nonsenseIsRefusedAndNothingIsStored() {
         Browser owen = signedIn("owen", false);
+        String ticket = owen.ticketFor("OPENING");
+        String id = UUID.randomUUID().toString();
+        Map<String, String> yes = Map.of("purpose", "ADS", "answer", "YES");
+        Map<String, String> no = Map.of("purpose", "ADS", "answer", "NO");
 
-        JsonNode answer = owen.save(UUID.randomUUID(), 99, Map.of("ADS", "YES"));
-
-        assertThat(answer.at("/errors/0/extensions/code").asString()).isEqualTo("UNKNOWN_WORDS");
+        assertThat(codeFor(owen, ticket, "not an id", "test 1.0", List.of(yes))).isEqualTo("MALFORMED");
+        assertThat(codeFor(owen, "not a ticket", id, "test 1.0", List.of(yes))).isEqualTo("MALFORMED");
+        assertThat(codeFor(owen, ticket, id, "x".repeat(41), List.of(yes))).isEqualTo("MALFORMED");
+        assertThat(codeFor(owen, ticket, id, "test 1.0", List.of())).isEqualTo("MALFORMED");
+        assertThat(codeFor(owen, ticket, id, "test 1.0", List.of(yes, no))).isEqualTo("MALFORMED");
+        assertThat(codeFor(owen, UUID.randomUUID().toString(), id, "test 1.0", List.of(yes))).isEqualTo("NOT_ALLOWED");
         assertThat(owen.record()).isEmpty();
     }
 
     @Test
-    void nonsenseIsRefusedAndNothingIsStored() {
+    void oneRequestCannotAskForTheSameScreenAHundredTimes() {
         Browser owen = signedIn("owen", false);
-        String save = "mutation($input: SaveAnswersInput!) { saveAnswers(input: $input) { added } }";
-        List<Map<String, String>> yes = List.of(Map.of("purpose", "ADS", "answer", "YES"));
-        String id = UUID.randomUUID().toString();
+        String aHundredTimes = IntStream.range(0, 100).mapToObj(i -> "s" + i + ": screen(name: CHOICES) { language }")
+                .collect(Collectors.joining(" ", "{ ", " }"));
 
-        JsonNode noId = owen.ask(save, Map.of("input", Map.of(
-                "submissionId", "not an id", "textVersion", 1, "client", "test 1.0", "answers", yes)));
-        JsonNode longName = owen.ask(save, Map.of("input", Map.of(
-                "submissionId", id, "textVersion", 1, "client", "x".repeat(41), "answers", yes)));
-        JsonNode yesAndNo = owen.ask(save, Map.of("input", Map.of(
-                "submissionId", id, "textVersion", 1, "client", "test 1.0", "answers",
-                List.of(yes.getFirst(), Map.of("purpose", "ADS", "answer", "NO")))));
+        JsonNode answer = owen.ask(aHundredTimes, Map.of());
 
-        assertThat(noId.at("/errors/0/extensions/code").asString()).isEqualTo("MALFORMED");
-        assertThat(longName.at("/errors/0/extensions/code").asString()).isEqualTo("MALFORMED");
-        assertThat(yesAndNo.at("/errors/0/extensions/code").asString()).isEqualTo("SUBMISSION_REUSED");
-        assertThat(owen.record()).isEmpty();
+        assertThat(answer.at("/errors/0/message").asString()).contains("maximum query complexity");
+        assertThat(answer.has("data") && !answer.get("data").isNull()).isFalse();
+    }
+
+    private static String codeFor(Browser browser, String ticket, String submission, String client, List<Map<String, String>> answers) {
+        return browser.ask("mutation($input: SaveAnswersInput!) { saveAnswers(input: $input) { added } }", Map.of("input",
+                        Map.of("ticket", ticket, "submissionId", submission, "client", client, "answers", answers)))
+                .at("/errors/0/extensions/code").asString();
     }
 
     private Browser signedIn(String person, boolean sendsGlobalPrivacyControl) {
@@ -178,7 +188,7 @@ class AskFirstApiTest {
         return stream(answer.at("/data/screen/parts")).map(p -> p.get("inWords").asString()).toList();
     }
 
-    private static java.util.stream.Stream<JsonNode> stream(JsonNode list) {
+    private static Stream<JsonNode> stream(JsonNode list) {
         return StreamSupport.stream(list.spliterator(), false);
     }
 }

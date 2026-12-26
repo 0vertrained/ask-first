@@ -1,6 +1,7 @@
 # For WordsLibraryTest. Version 2 asks something else about ads and the same about buttons.
-yes: "Yes"
-no: "No"
+# For the fairness check: how a no has to begin, and words that only put the question off.
+no: ["No", "Decline"]
+putsOff: ["later", "not now", "remind"]
 
 opening:
   heading: "Your data, your choice"

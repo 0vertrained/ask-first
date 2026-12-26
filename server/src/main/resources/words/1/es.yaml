@@ -1,6 +1,7 @@
 # Español, versión 1. Hay respuestas a estas palabras, así que nunca cambian. Las palabras nuevas son la versión 2.
-yes: "Sí"
-no: "No"
+# Para la prueba de equidad: cómo empieza un no, y palabras que solo aplazan la pregunta.
+no: ["No", "Rechazar"]
+putsOff: ["más tarde", "ahora no", "recuérda", "recorda"]
 
 opening:
   heading: "Tus datos, tú eliges"

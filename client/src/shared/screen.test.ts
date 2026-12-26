@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest'
-import { everything, pickedBefore, unanswered, type Part, type Screen } from './screen'
+import { afterEach, expect, test, vi } from 'vitest'
+import { everything, pickedBefore, save, unanswered, type Part, type Screen } from './screen'
 
 const question = (purpose: 'ADS' | 'MEASUREMENT', picked?: 'YES' | 'NO'): Part => ({
   __typename: 'Choice',
@@ -9,29 +9,67 @@ const question = (purpose: 'ADS' | 'MEASUREMENT', picked?: 'YES' | 'NO'): Part =
   question: purpose,
   details: [],
   ifMissing: 'Pick one',
-  options: (['YES', 'NO'] as const).map((answer) => ({
-    answer,
-    label: answer,
-    weight: 'PLAIN' as const,
-    picked: answer === picked,
-  })),
+  yes: { label: 'Yes', weight: 'PLAIN', picked: picked === 'YES' },
+  no: { label: 'No', weight: 'PLAIN', picked: picked === 'NO' },
 })
 
-const screen = (...parts: Part[]): Screen => ({
+const screen: Screen = {
+  ticket: 'ticket-1',
   name: 'CHOICES',
-  textVersion: 1,
   language: 'en',
   ifSavingFails: 'Again',
-  parts,
-})
+  parts: [question('ADS'), question('MEASUREMENT')],
+}
+
+afterEach(() => vi.unstubAllGlobals())
 
 test('only answers the server marked count as picked before', () => {
-  expect(pickedBefore(screen(question('ADS', 'NO'), question('MEASUREMENT')))).toEqual({ ADS: 'NO' })
+  expect(pickedBefore([question('ADS', 'NO'), question('MEASUREMENT')])).toEqual({ ADS: 'NO' })
 })
 
 test('a question without an answer is missing, and no answer is ever filled in', () => {
-  const both = screen(question('ADS'), question('MEASUREMENT'))
-  expect(unanswered(both, {})).toEqual(['ADS', 'MEASUREMENT'])
-  expect(unanswered(both, { ADS: 'YES' })).toEqual(['MEASUREMENT'])
-  expect(unanswered(both, everything(both, 'NO'))).toEqual([])
+  expect(unanswered(screen, {})).toEqual(['ADS', 'MEASUREMENT'])
+  expect(unanswered(screen, { ADS: 'YES' })).toEqual(['MEASUREMENT'])
+  expect(unanswered(screen, everything(screen, 'NO'))).toEqual([])
+})
+
+/** Answers each request with the next reply and keeps the ids that were sent. */
+function serverThatReplies(...replies: (Response | 'nothing')[]) {
+  const ids: string[] = []
+  vi.stubGlobal('fetch', async (_: string, { body }: { body: string }) => {
+    ids.push(JSON.parse(body).variables.input.submissionId)
+    const reply = replies.shift()!
+    if (reply === 'nothing') throw new TypeError('Failed to fetch')
+    return reply
+  })
+  return ids
+}
+
+const stored = () => Response.json({ data: { saveAnswers: { added: 2 } } })
+
+test('the same answers are sent again with the same id, and other answers with another', async () => {
+  const ids = serverThatReplies('nothing', 'nothing', stored(), stored())
+  await expect(save(screen, everything(screen, 'YES'), 'test')).rejects.toThrow()
+  await expect(save(screen, everything(screen, 'YES'), 'test')).rejects.toThrow()
+  await save(screen, everything(screen, 'NO'), 'test')
+  await save(screen, everything(screen, 'NO'), 'test')
+
+  expect(ids[1], 'nobody knows whether the first one arrived').toBe(ids[0])
+  expect(ids[2], 'a changed mind is a new submission').not.toBe(ids[0])
+  expect(ids[3], 'the last one was confirmed, so this is a new one').not.toBe(ids[2])
+})
+
+test('an accident on the server is not taken for success', async () => {
+  serverThatReplies(
+    Response.json({ status: 500, error: 'Internal Server Error' }, { status: 500 }),
+    Response.json({ data: null, errors: [{ message: 'Oops', extensions: { code: 'INTERNAL' } }] }),
+  )
+  await expect(save(screen, everything(screen, 'NO'), 'test')).rejects.toThrow('500')
+  await expect(save(screen, everything(screen, 'NO'), 'test')).rejects.toThrow('Oops')
+})
+
+test('when the server refuses, the screen is out of date', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  serverThatReplies(Response.json({ data: null, errors: [{ message: 'Old words', extensions: { code: 'OUTDATED' } }] }))
+  expect(await save(screen, everything(screen, 'YES'), 'test')).toBe(false)
 })

@@ -13,9 +13,6 @@ type Query {
 
   "Every answer stored about this person, newest first."
   myRecord: [RecordEntry!]!
-
-  "Screens the server refuses to send. Only the demo page asks for them."
-  refusedExamples: [RefusedExample!]!
 }
 
 type Mutation {
@@ -36,7 +33,13 @@ enum ScreenName {
 
 type Screen {
   name: ScreenName!
-  "The version of the words on this screen. It is stored with every answer."
+  """
+  To be handed back with the answers. When the server makes a ticket, it writes down what this screen
+  asked, in which words and in which language. So the record doesn't depend on what a client claims.
+  Null when the screen asks nothing.
+  """
+  ticket: ID
+  "The version of the words on this screen."
   textVersion: Int!
   "For example en, de or es."
   language: String!
@@ -78,7 +81,7 @@ type Text implements Part {
   text: String!
 }
 
-"One question about one purpose. Yes and no are one part, so no client can draw one without the other."
+"One question about one purpose. It always has a yes and a no. There is no way to say one without the other."
 type Choice implements Part {
   id: ID!
   inWords: String!
@@ -86,13 +89,13 @@ type Choice implements Part {
   question: String!
   "Lines to read before answering. Empty when they are behind a link instead."
   details: [String!]!
-  options: [Option!]!
+  yes: Option!
+  no: Option!
   "What to say when somebody saves without having picked an answer."
   ifMissing: String!
 }
 
 type Option {
-  answer: Answer!
   label: String!
   weight: Weight!
   "True only if the person gave this answer before."
@@ -160,12 +163,14 @@ type RecordEntry {
   purpose: Purpose!
   answer: Answer!
   cameFrom: Source!
-  "The question, in the words the person saw."
-  question: String!
-  textVersion: Int!
-  language: String!
+  "The question in the words the person saw. Null when the browser said no, because nobody was asked."
+  question: String
+  textVersion: Int
+  language: String
+  testGroup: String
   region: Region!
-  testGroup: String!
+  "What held there at that time."
+  rule: RuleMode!
   client: String!
   "ISO 8601, in UTC."
   savedAt: String!
@@ -177,6 +182,15 @@ enum Source {
   BROWSER_SIGNAL
 }
 
+enum RuleMode {
+  "Off until the person says yes."
+  ASK_FIRST
+  "On until the person says no."
+  ON_UNTIL_NO
+  "Always off, and never asked."
+  NEVER
+}
+
 enum Region {
   EU
   UK
@@ -186,10 +200,10 @@ enum Region {
 }
 
 input SaveAnswersInput {
-  "Made by the client once for each screen it shows. It is how a repeated submit is recognized."
+  "The ticket that came with the screen."
+  ticket: ID!
+  "A UUID made by the client for one set of answers. Sending the same set again uses the same one."
   submissionId: ID!
-  "The version of the words the person saw."
-  textVersion: Int!
   "Which client this is, for example web 1.0."
   client: String!
   answers: [AnswerInput!]!
@@ -204,28 +218,4 @@ type SavedAnswers {
   "How many rows were added to the record. 0 when the same submission had arrived before."
   added: Int!
   settings: [Setting!]!
-}
-
-type RefusedExample {
-  name: String!
-  screen: Screen!
-  problems: [Problem!]!
-  "The same screen with the flaw taken out."
-  fixed: Screen!
-}
-
-type Problem {
-  rule: FairnessRule!
-  inWords: String!
-  "Where the rule comes from."
-  source: String!
-}
-
-"What the fairness check refuses."
-enum FairnessRule {
-  ANSWER_PICKED_IN_ADVANCE
-  NO_IS_MISSING
-  NO_TAKES_MORE_PRESSES
-  NO_LOOKS_WEAKER
-  NO_IS_NOT_A_NO
 }

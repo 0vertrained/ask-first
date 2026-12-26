@@ -45,18 +45,11 @@ public class VisitorContext implements DgsCustomContextBuilderWithRequest<Visito
         if (person == null) {
             return null;
         }
-        boolean browserSaysNo = browserSaysNo(request);
+        // Global Privacy Control. The specification knows this one value and no other.
+        boolean browserSaysNo = "1".equals(request.getHeader("Sec-GPC"));
         if (browserSaysNo) {
             answers.honorBrowserSignal(person);
         }
         return new Visitor(person, browserSaysNo);
-    }
-
-    /**
-     * Browsers with Global Privacy Control send "Sec-GPC: 1". A page isn't allowed to set that header
-     * itself, so the switch on the demo page sends one of its own.
-     */
-    private static boolean browserSaysNo(HttpServletRequest request) {
-        return "1".equals(request.getHeader("Sec-GPC")) || "1".equals(request.getHeader("Demo-GPC"));
     }
 }

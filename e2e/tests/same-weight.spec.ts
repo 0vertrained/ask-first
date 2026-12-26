@@ -4,21 +4,33 @@ import { be, openTv, openWeb, screen, type Group } from './halfmoon'
 // The server can check that yes and no mean the same amount of work. It can't see how they look. So a
 // real browser draws every question, and this measures both answers.
 
-const LOOKS = ['fontSize', 'fontWeight', 'color', 'backgroundColor', 'textDecorationLine', 'opacity', 'letterSpacing'] as const
-
-/** Size and style of one answer, and the color of the ink behind it. */
+/**
+ * Everything that makes an answer stand out: its room, the style of the half and of the words in it, and
+ * the ink that fills it once it is picked. On the web each half has its own ink. On the TV both share one
+ * knob that moves, so there it is measured how much of each half the knob covers.
+ */
 function looks(half: Locator) {
-  return half.evaluate((element, names) => {
-    const style = getComputedStyle(element)
+  return half.evaluate((element) => {
+    const styleOf = (e: Element) => {
+      const { fontSize, fontWeight, color, backgroundColor, textDecorationLine, opacity, letterSpacing } = getComputedStyle(e)
+      return { fontSize, fontWeight, color, backgroundColor, textDecorationLine, opacity, letterSpacing }
+    }
     const ink = getComputedStyle(element, '::before')
+    const box = element.parentElement!
+    const knob = getComputedStyle(box, '::before')
+    const isYes = element.matches(':first-child')
+    const middle = box.clientWidth / 2
+    const [from, to] = [parseFloat(knob.left), box.clientWidth - parseFloat(knob.right)]
+    const covered = isYes ? Math.min(to, middle) - Math.max(from, 0) : Math.min(to, box.clientWidth) - Math.max(from, middle)
     return {
-      // The room inside, because that is what the ink fills.
       width: element.clientWidth,
       height: element.clientHeight,
-      ...Object.fromEntries(names.map((name) => [name, style[name]])),
-      ink: ink.scale + ink.backgroundColor,
+      half: styleOf(element),
+      words: styleOf(element.querySelector('span') ?? element),
+      ink: ink.content === 'none' ? null : ink.scale + ink.backgroundColor,
+      knob: knob.content === 'none' ? null : Math.round(Math.max(covered, 0)),
     }
-  }, LOOKS)
+  })
 }
 
 async function expectSameWeight(answers: Locator) {
@@ -64,4 +76,19 @@ test('the measurement notices a yes that is louder', async ({ page }) => {
   const yes = await looks(refused.locator('[data-answer="YES"]'))
   const no = await looks(refused.locator('[data-answer="NO"]'))
   expect(no).not.toEqual(yes)
+})
+
+test('the measurement notices small print in a no, and a knob that leans towards yes', async ({ page }) => {
+  await be(page.request, 'owen')
+  await openWeb(page)
+  const question = screen(page).locator('.halves').first()
+  await question.locator('[data-answer="NO"] span').evaluate((words) => (words.style.fontSize = '80%'))
+  expect(await looks(question.locator('[data-answer="NO"]'))).not.toEqual(await looks(question.locator('[data-answer="YES"]')))
+
+  await openTv(page)
+  const answers = page.locator('.halves').first()
+  const yes = await looks(answers.locator('[data-answer="YES"]'))
+  expect(yes.knob, 'the knob covers a little of both').toBeGreaterThan(0)
+  await answers.evaluate((box) => (box.dataset.rests = 'left'))
+  expect(await looks(answers.locator('[data-answer="NO"]'))).not.toEqual(await looks(answers.locator('[data-answer="YES"]')))
 })

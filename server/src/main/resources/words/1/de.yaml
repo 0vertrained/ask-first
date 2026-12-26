@@ -1,6 +1,7 @@
 # Deutsch, Version 1. Zu diesen Worten gibt es Antworten, also ändern sie sich nie. Neue Worte sind Version 2.
-yes: "Ja"
-no: "Nein"
+# Für die Prüfung auf Fairness: womit ein Nein beginnt, und Worte, die die Frage nur aufschieben.
+no: ["Nein", "Ablehnen"]
+putsOff: ["später", "nicht jetzt", "erinner"]
 
 opening:
   heading: "Deine Daten, deine Wahl"

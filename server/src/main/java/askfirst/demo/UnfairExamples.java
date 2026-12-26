@@ -4,7 +4,6 @@ import askfirst.fairness.FairnessCheck;
 import askfirst.screens.Words;
 import askfirst.screens.WordsLibrary;
 import askfirst.types.Action;
-import askfirst.types.Answer;
 import askfirst.types.Button;
 import askfirst.types.Choice;
 import askfirst.types.Heading;
@@ -12,8 +11,8 @@ import askfirst.types.Link;
 import askfirst.types.Option;
 import askfirst.types.Part;
 import askfirst.types.Purpose;
+import askfirst.types.RefusedBecause;
 import askfirst.types.RefusedExample;
-import askfirst.types.Screen;
 import askfirst.types.ScreenName;
 import askfirst.types.Weight;
 import java.util.ArrayList;
@@ -31,21 +30,21 @@ public class UnfairExamples {
 
     private final Words words;
     private final Words.Question ads;
-    private final int version;
 
     public UnfairExamples(WordsLibrary library) {
-        this.version = library.newestVersion();
-        this.words = library.get(version, "en");
+        this.words = library.get(library.newestVersion(), "en");
         this.ads = words.questions().get(Purpose.ADS);
     }
 
     public List<RefusedExample> all() {
-        Option yes = new Option(Answer.YES, ads.yes(), Weight.PLAIN, false);
-        Option no = new Option(Answer.NO, ads.no(), Weight.PLAIN, false);
-        Option markedYes = new Option(Answer.YES, ads.yes(), Weight.PLAIN, true);
-        Option loudYes = new Option(Answer.YES, ads.yes(), Weight.STRONG, false);
-        Option later = new Option(Answer.NO, "Maybe later", Weight.PLAIN, false);
+        Option yes = new Option(ads.yes(), Weight.PLAIN, false);
+        Option no = new Option(ads.no(), Weight.PLAIN, false);
+        Option markedYes = new Option(ads.yes(), Weight.PLAIN, true);
+        Option loudYes = new Option(ads.yes(), Weight.STRONG, false);
+        Option later = new Option("Maybe later", Weight.PLAIN, false);
         Button save = button(words.buttons().save(), Weight.PLAIN, Action.SAVE);
+        Button acceptAll = button("Accept all", Weight.STRONG, Action.YES_TO_ALL);
+        Button yesToEverything = button("Yes to everything", Weight.PLAIN, Action.YES_TO_ALL);
         Link more = new Link("more", "More options", "More options", ScreenName.CHOICES);
 
         return List.of(
@@ -53,12 +52,11 @@ public class UnfairExamples {
                         List.of(question(markedYes, no), save),
                         List.of(question(yes, no), save)),
                 example("A no that is somewhere else",
-                        List.of(button("Accept all", Weight.STRONG, Action.YES_TO_ALL), more),
-                        List.of(button("Accept all", Weight.STRONG, Action.YES_TO_ALL),
-                                button("Decline all", Weight.STRONG, Action.NO_TO_ALL), more)),
+                        List.of(acceptAll, more),
+                        List.of(acceptAll, button("Decline all", Weight.STRONG, Action.NO_TO_ALL), more)),
                 example("A shortcut for yes only",
-                        List.of(question(yes, no), button("Yes to everything", Weight.PLAIN, Action.YES_TO_ALL), save),
-                        List.of(question(yes, no), button("Yes to everything", Weight.PLAIN, Action.YES_TO_ALL),
+                        List.of(question(yes, no), yesToEverything, save),
+                        List.of(question(yes, no), yesToEverything,
                                 button("No to everything", Weight.PLAIN, Action.NO_TO_ALL), save)),
                 example("A yes that is louder",
                         List.of(question(loudYes, no), save),
@@ -69,22 +67,21 @@ public class UnfairExamples {
     }
 
     private RefusedExample example(String name, List<Part> unfair, List<Part> fair) {
-        Screen screen = screen(unfair);
-        return RefusedExample.newBuilder().name(name).screen(screen).fixed(screen(fair))
-                .problems(FairnessCheck.problems(screen, Map.of(), words)).build();
+        List<RefusedBecause> problems = FairnessCheck.problems(unfair, Map.of(), words).stream()
+                .map(p -> new RefusedBecause(p.inWords(), p.rule().source())).toList();
+        return new RefusedExample(name, withTitle(unfair), problems, withTitle(fair));
     }
 
-    private Screen screen(List<Part> parts) {
+    private List<Part> withTitle(List<Part> parts) {
         List<Part> all = new ArrayList<>();
         all.add(new Heading("title", words.opening().heading(), words.opening().heading(), 1));
         all.addAll(parts);
-        return Screen.newBuilder().name(ScreenName.OPENING).textVersion(version).language("en").testGroup("A")
-                .parts(all).ifSavingFails(words.buttons().ifSavingFails()).build();
+        return all;
     }
 
-    private Choice question(Option... options) {
+    private Choice question(Option yes, Option no) {
         return Choice.newBuilder().id("ads").inWords(ads.question()).purpose(Purpose.ADS).question(ads.question())
-                .details(List.of()).options(List.of(options)).ifMissing(ads.ifMissing()).build();
+                .details(List.of()).yes(yes).no(no).ifMissing(ads.ifMissing()).build();
     }
 
     private static Button button(String label, Weight weight, Action action) {

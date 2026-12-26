@@ -1,16 +1,16 @@
-import type { Part, Screen } from '../shared/screen'
+import { answersOf, type Part } from '../shared/screen'
 
 type Props = {
-  screen: Screen
+  parts: Part[]
   pointedAt: string | null
   onPoint: (partId: string | null) => void
 }
 
 /** The list of parts, as it came from the server. Pointing at a line marks the part on the screen, and the other way round. */
-export function Sent({ screen, pointedAt, onPoint }: Props) {
+export function Sent({ parts, pointedAt, onPoint }: Props) {
   return (
     <ol className="sent">
-      {screen.parts.map((part) => (
+      {parts.map((part) => (
         <li key={part.id}>
           <button
             type="button"
@@ -25,9 +25,9 @@ export function Sent({ screen, pointedAt, onPoint }: Props) {
           </button>
           {part.__typename === 'Choice' && (
             <ul>
-              {part.options.map((option) => (
-                <li key={option.answer}>
-                  <b>{option.answer}</b> {option.picked ? 'marked' : 'not marked'}, {option.weight.toLowerCase()}
+              {answersOf(part).map(({ answer, picked, weight }) => (
+                <li key={answer}>
+                  <b>{answer}</b> {picked ? 'marked' : 'not marked'}, {weight.toLowerCase()}
                 </li>
               ))}
             </ul>

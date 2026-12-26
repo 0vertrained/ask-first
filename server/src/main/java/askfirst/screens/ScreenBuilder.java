@@ -55,7 +55,7 @@ public class ScreenBuilder {
             case OPENING -> opening(person, words, decisions);
             case CHOICES -> choices(visitor, words, decisions);
             case DETAILS -> details(words);
-            case FOOTER -> footer(words, decisions);
+            case FOOTER -> footer(visitor, words, decisions);
         };
         if (parts.isEmpty()) {
             return null;
@@ -95,9 +95,8 @@ public class ScreenBuilder {
         parts.add(text("intro", words.choices().text()));
         addNextPart(parts, words);
         for (Purpose purpose : allowed) {
-            Rule rule = rules.ruleFor(person.region(), person.kind(), purpose);
             Decision decision = decisions.get(purpose);
-            if (visitor.browserSaysNo() && rule.browserSignalIsANo()) {
+            if (visitor.browserSaysNo() && ruleFor(person, purpose).browserSignalIsANo()) {
                 parts.add(text(id(purpose) + "-browser", words.choices().browserSaidNo()));
                 continue;
             }
@@ -126,11 +125,16 @@ public class ScreenBuilder {
         return parts;
     }
 
-    /** California wants people to see that their browser's signal was followed. CCPA regulations 7025(c)(6). */
-    private List<Part> footer(Words words, Map<Purpose, Decision> decisions) {
+    /**
+     * California wants people to see that their browser's signal was followed, CCPA regulations 7025(c)(6).
+     * That holds while the browser sends it, and on their other devices for as long as its no counts.
+     */
+    private List<Part> footer(Visitor visitor, Words words, Map<Purpose, Decision> decisions) {
         List<Part> parts = new ArrayList<>();
         parts.add(link("choices", words.choices().heading(), ScreenName.CHOICES));
-        if (decisions.values().stream().anyMatch(d -> d.why() == Why.BROWSER_SAID_NO)) {
+        boolean honored = decisions.entrySet().stream().anyMatch(d -> d.getValue().why() == Why.BROWSER_SAID_NO
+                || visitor.browserSaysNo() && ruleFor(visitor.person(), d.getKey()).browserSignalIsANo());
+        if (honored) {
             parts.add(text("browser", words.footer().browserSaidNo()));
         }
         return parts;
@@ -147,9 +151,8 @@ public class ScreenBuilder {
                 .inWords(q.question() + " " + q.yes() + " / " + q.no())
                 .question(q.question())
                 .details(detailsOnScreen ? q.whatChanges() : List.of())
-                .options(List.of(
-                        new Option(Answer.YES, q.yes(), Weight.PLAIN, picked == Answer.YES),
-                        new Option(Answer.NO, q.no(), Weight.PLAIN, picked == Answer.NO)))
+                .yes(new Option(q.yes(), Weight.PLAIN, picked == Answer.YES))
+                .no(new Option(q.no(), Weight.PLAIN, picked == Answer.NO))
                 .ifMissing(q.ifMissing())
                 .build();
     }
@@ -169,23 +172,27 @@ public class ScreenBuilder {
         }
     }
 
+    private Rule ruleFor(Person person, Purpose purpose) {
+        return rules.ruleFor(person.region(), person.kind(), purpose);
+    }
+
     private static String id(Purpose purpose) {
         return purpose.name().toLowerCase();
     }
 
-    static Heading heading(String id, int level, String text) {
+    private static Heading heading(String id, int level, String text) {
         return new Heading(id, text, text, level);
     }
 
-    static Text text(String id, String text) {
+    private static Text text(String id, String text) {
         return new Text(id, text, text);
     }
 
-    static Link link(String id, String label, ScreenName opens) {
+    private static Link link(String id, String label, ScreenName opens) {
         return new Link(id, label, label, opens);
     }
 
-    static Button button(String id, String label, Action action) {
+    private static Button button(String id, String label, Action action) {
         return new Button(id, label, label, action == Action.SAVE ? Weight.STRONG : Weight.PLAIN, action);
     }
 }

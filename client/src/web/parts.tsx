@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import type { PartOf } from '../shared/screen'
+import { answersOf, type PartOf } from '../shared/screen'
 import { useOnScreen } from './OnScreen'
 
 // One component for each kind of part. None of them knows which screen it is on, or why.
@@ -29,15 +29,15 @@ export function Choice({ part }: { part: PartOf<'Choice'> }) {
         </ul>
       )}
       <div className="halves">
-        {part.options.map((option) => (
-          <label key={option.answer} className="half" data-weight={option.weight} data-answer={option.answer}>
+        {answersOf(part).map(({ answer, label, weight }) => (
+          <label key={answer} className="half" data-weight={weight} data-answer={answer}>
             <input
               type="radio"
               name={name}
-              checked={picked[part.purpose] === option.answer}
-              onChange={() => pick(part.purpose, option.answer)}
+              checked={picked[part.purpose] === answer}
+              onChange={() => pick(part.purpose, answer)}
             />
-            <span>{option.label}</span>
+            <span>{label}</span>
           </label>
         ))}
       </div>

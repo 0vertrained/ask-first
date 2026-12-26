@@ -2,14 +2,11 @@ spring:
   application.name: ask-first
   datasource:
     url: jdbc:postgresql://${DB_HOST:db}:5432/ask_first
+    # May add and read, and nothing else. The tables belong to another user, whose password the running
+    # server never sees. See AskFirst.migrate.
     username: ask_first_app
     password: ${DB_APP_PASSWORD}
     hikari.maximum-pool-size: 5
-  # The tables belong to another database user, so the server itself can't change them.
-  flyway:
-    url: jdbc:postgresql://${DB_HOST:db}:5432/ask_first
-    user: ask_first_owner
-    password: ${DB_OWNER_PASSWORD}
 
 ask-first:
   # See application-next.yaml.

@@ -1,0 +1,21 @@
+# Only for the demo page. A real service would leave this file and the folder askfirst/demo out.
+
+extend type Query {
+  "Screens the server refuses to send, each with a fair version next to it."
+  refusedExamples: [RefusedExample!]!
+}
+
+"There is no ticket here, so nobody can answer one of these."
+type RefusedExample {
+  name: String!
+  parts: [Part!]!
+  problems: [RefusedBecause!]!
+  "The same screen with the flaw taken out."
+  fixed: [Part!]!
+}
+
+type RefusedBecause {
+  inWords: String!
+  "Where the rule comes from."
+  source: String!
+}

@@ -1,22 +1,23 @@
 package askfirst.fairness;
 
 import askfirst.Refusal;
-import askfirst.record.StoredAnswer;
 import askfirst.screens.Words;
 import askfirst.types.Action;
 import askfirst.types.Answer;
 import askfirst.types.Button;
 import askfirst.types.Choice;
-import askfirst.types.FairnessRule;
+import askfirst.types.Facts;
+import askfirst.types.Heading;
+import askfirst.types.Link;
 import askfirst.types.Option;
-import askfirst.types.Presses;
-import askfirst.types.Problem;
+import askfirst.types.Part;
 import askfirst.types.Purpose;
-import askfirst.types.Screen;
+import askfirst.types.Text;
 import askfirst.types.Weight;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -29,77 +30,81 @@ import java.util.stream.Collectors;
  */
 public final class FairnessCheck {
 
+    /** The kinds of parts this check has an opinion about. See {@link #refuseUnknownParts}. */
+    private static final Set<Class<? extends Part>> KNOWN =
+            Set.of(Heading.class, Text.class, Choice.class, Button.class, Link.class, Facts.class);
+
     private FairnessCheck() {}
 
-    public static void refuseIfUnfair(Screen screen, Map<Purpose, StoredAnswer> newest, Words words) {
-        List<Problem> problems = problems(screen, newest, words);
+    /** @param theirAnswers the answers this person gave that still count. No other may be marked. */
+    public static void refuseIfUnfair(List<Part> parts, Map<Purpose, Answer> theirAnswers, Words words) {
+        List<Problem> problems = problems(parts, theirAnswers, words);
         if (!problems.isEmpty()) {
-            throw new Refusal(Refusal.Code.UNFAIR_SCREEN, problems.stream()
-                    .map(p -> p.getRule() + ": " + p.getInWords())
-                    .collect(Collectors.joining(" ")));
+            throw new Refusal(Refusal.Code.UNFAIR_SCREEN,
+                    problems.stream().map(p -> p.rule() + ": " + p.inWords()).collect(Collectors.joining(" ")));
         }
     }
 
-    /** @param newest the answers on record. Only those may be marked on the screen. */
-    public static List<Problem> problems(Screen screen, Map<Purpose, StoredAnswer> newest, Words words) {
+    public static List<Problem> problems(List<Part> parts, Map<Purpose, Answer> theirAnswers, Words words) {
+        refuseUnknownParts(parts);
         List<Problem> problems = new ArrayList<>();
-        for (Choice choice : choices(screen)) {
-            checkOneQuestion(choice, newest.get(choice.getPurpose()), words, problems);
+        for (Choice choice : choices(parts)) {
+            checkMarks(choice, theirAnswers.get(choice.getPurpose()), problems);
+            checkWeights(choice.getYes().getWeight(), choice.getNo().getWeight(), problems);
+            checkSaysNo(choice.getNo().getLabel(), words, problems);
         }
-        checkButtons(screen, problems);
 
-        Integer yes = presses(screen, Answer.YES);
-        Integer no = presses(screen, Answer.NO);
-        if (yes != null && no == null && problems.stream().noneMatch(FairnessCheck::isMissingNo)) {
-            problems.add(problem(FairnessRule.NO_IS_MISSING, "There is a way to say yes here and none to say no."));
+        Button yesToAll = button(parts, Action.YES_TO_ALL);
+        Button noToAll = button(parts, Action.NO_TO_ALL);
+        if (yesToAll != null && noToAll != null) {
+            checkWeights(yesToAll.getWeight(), noToAll.getWeight(), problems);
         }
-        if (yes != null && no != null && no > yes) {
-            problems.add(problem(FairnessRule.NO_TAKES_MORE_PRESSES,
-                    "A yes takes " + yes + (yes == 1 ? " press" : " presses") + " and a no takes " + no + "."));
+        if (noToAll != null) {
+            checkSaysNo(noToAll.getLabel(), words, problems);
         }
+        checkPresses(parts, problems);
         return problems;
     }
 
-    private static void checkOneQuestion(Choice choice, StoredAnswer onRecord, Words words, List<Problem> problems) {
-        Option yes = option(choice, Answer.YES);
-        Option no = option(choice, Answer.NO);
-
-        for (Option option : choice.getOptions()) {
-            boolean theirOwn = onRecord != null && onRecord.answer() == option.getAnswer();
-            if (option.getPicked() && !theirOwn) {
-                problems.add(problem(FairnessRule.ANSWER_PICKED_IN_ADVANCE,
-                        "“" + option.getLabel() + "” is marked, but the person never picked it."));
-            }
+    private static void checkMarks(Choice choice, Answer theirAnswer, List<Problem> problems) {
+        if (choice.getYes().getPicked() && theirAnswer != Answer.YES) {
+            problems.add(markedInAdvance(choice.getYes()));
         }
+        if (choice.getNo().getPicked() && theirAnswer != Answer.NO) {
+            problems.add(markedInAdvance(choice.getNo()));
+        }
+    }
+
+    private static Problem markedInAdvance(Option option) {
+        return new Problem(FairnessRule.ANSWER_PICKED_IN_ADVANCE,
+                "“" + option.getLabel() + "” is marked, but the person never picked it.");
+    }
+
+    private static void checkWeights(Weight yes, Weight no, List<Problem> problems) {
+        if (yes == Weight.STRONG && no == Weight.PLAIN) {
+            problems.add(new Problem(FairnessRule.NO_LOOKS_WEAKER, "The yes stands out more than the no."));
+        }
+    }
+
+    /** A no begins with a word for no, and doesn't take it back by putting the question off. */
+    private static void checkSaysNo(String label, Words words, List<Problem> problems) {
+        boolean beginsWithNo = words.no().stream().anyMatch(no -> label.matches("(?i)" + no + "\\b.*"));
+        boolean putsOff = words.putsOff().stream().anyMatch(later -> label.toLowerCase().contains(later));
+        if (!beginsWithNo || putsOff) {
+            problems.add(new Problem(FairnessRule.NO_IS_NOT_A_NO, "“" + label + "” isn't a clear no."));
+        }
+    }
+
+    private static void checkPresses(List<Part> parts, List<Problem> problems) {
+        Integer yes = presses(parts, Answer.YES);
+        Integer no = presses(parts, Answer.NO);
         if (yes != null && no == null) {
-            problems.add(problem(FairnessRule.NO_IS_MISSING, "The question has a yes and no way to say no."));
+            problems.add(new Problem(FairnessRule.NO_IS_MISSING, "There is a way to say yes here and none to say no."));
         }
-        if (yes != null && no != null && standsOut(yes.getWeight(), no.getWeight())) {
-            problems.add(problem(FairnessRule.NO_LOOKS_WEAKER, "The yes stands out more than the no."));
+        if (yes != null && no != null && no > yes) {
+            problems.add(new Problem(FairnessRule.NO_TAKES_MORE_PRESSES,
+                    "A yes takes " + yes + (yes == 1 ? " press" : " presses") + " and a no takes " + no + "."));
         }
-        if (no != null && !startsWith(no.getLabel(), words.no())) {
-            problems.add(problem(FairnessRule.NO_IS_NOT_A_NO,
-                    "“" + no.getLabel() + "” puts the question off. It doesn't say no."));
-        }
-    }
-
-    private static void checkButtons(Screen screen, List<Problem> problems) {
-        Button yesToAll = button(screen, Action.YES_TO_ALL);
-        Button noToAll = button(screen, Action.NO_TO_ALL);
-        if (yesToAll != null && noToAll != null && standsOut(yesToAll.getWeight(), noToAll.getWeight())) {
-            problems.add(problem(FairnessRule.NO_LOOKS_WEAKER, "The yes stands out more than the no."));
-        }
-    }
-
-    private static boolean standsOut(Weight yes, Weight no) {
-        return yes == Weight.STRONG && no == Weight.PLAIN;
-    }
-
-    /** How many presses each answer takes, for clients that want to show it. Null when the screen asks nothing. */
-    public static Presses presses(Screen screen) {
-        Integer yes = presses(screen, Answer.YES);
-        Integer no = presses(screen, Answer.NO);
-        return yes == null && no == null ? null : new Presses(yes, no);
     }
 
     /**
@@ -109,49 +114,33 @@ public final class FairnessCheck {
      *
      * @return null if this screen has no way to give that answer
      */
-    private static Integer presses(Screen screen, Answer answer) {
-        if (button(screen, answer == Answer.YES ? Action.YES_TO_ALL : Action.NO_TO_ALL) != null) {
+    public static Integer presses(List<Part> parts, Answer answer) {
+        if (button(parts, answer == Answer.YES ? Action.YES_TO_ALL : Action.NO_TO_ALL) != null) {
             return 1;
         }
-        List<Choice> choices = choices(screen);
-        boolean everyQuestionHasIt = choices.stream().allMatch(c -> option(c, answer) != null);
-        boolean canSave = button(screen, Action.SAVE) != null;
-        return !choices.isEmpty() && everyQuestionHasIt && canSave ? choices.size() + 1 : null;
+        int questions = choices(parts).size();
+        return questions > 0 && button(parts, Action.SAVE) != null ? questions + 1 : null;
     }
 
-    private static boolean startsWith(String label, String word) {
-        return label.equals(word) || label.startsWith(word + " ") || label.startsWith(word + ",");
+    /**
+     * Somebody who adds a new kind of part has to come here and think about how it could be unfair.
+     * Until then no screen with it is sent.
+     */
+    private static void refuseUnknownParts(List<Part> parts) {
+        for (Part part : parts) {
+            if (!KNOWN.contains(part.getClass())) {
+                throw new IllegalStateException("FairnessCheck doesn't know the part " + part.getClass().getSimpleName()
+                        + ". Decide there how it could be unfair, and then add it to KNOWN.");
+            }
+        }
     }
 
-    private static List<Choice> choices(Screen screen) {
-        return screen.getParts().stream().filter(Choice.class::isInstance).map(Choice.class::cast).toList();
+    private static List<Choice> choices(List<Part> parts) {
+        return parts.stream().filter(Choice.class::isInstance).map(Choice.class::cast).toList();
     }
 
-    private static Button button(Screen screen, Action action) {
-        return screen.getParts().stream().filter(Button.class::isInstance).map(Button.class::cast)
+    private static Button button(List<Part> parts, Action action) {
+        return parts.stream().filter(Button.class::isInstance).map(Button.class::cast)
                 .filter(b -> b.getAction() == action).findFirst().orElse(null);
-    }
-
-    private static Option option(Choice choice, Answer answer) {
-        return choice.getOptions().stream().filter(o -> o.getAnswer() == answer).findFirst().orElse(null);
-    }
-
-    private static boolean isMissingNo(Problem problem) {
-        return problem.getRule() == FairnessRule.NO_IS_MISSING;
-    }
-
-    private static Problem problem(FairnessRule rule, String inWords) {
-        return Problem.newBuilder().rule(rule).inWords(inWords).source(source(rule)).build();
-    }
-
-    /** Where each rule comes from. "CCPA regulations" are title 11, division 6 of the California Code of Regulations. */
-    private static String source(FairnessRule rule) {
-        return switch (rule) {
-            case ANSWER_PICKED_IN_ADVANCE -> "GDPR recital 32, EDPB cookie banner report point 10";
-            case NO_IS_MISSING -> "CCPA regulations 7004(a)(2)(B) and (C), EDPB cookie banner report point 8";
-            case NO_TAKES_MORE_PRESSES -> "CCPA regulations 7004(a)(2)(A) and (C)";
-            case NO_LOOKS_WEAKER -> "CCPA regulations 7004(a)(2)(D)";
-            case NO_IS_NOT_A_NO -> "CCPA regulations 7004(a)(2)(B)";
-        };
     }
 }

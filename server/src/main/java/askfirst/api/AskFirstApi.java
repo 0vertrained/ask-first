@@ -2,18 +2,19 @@ package askfirst.api;
 
 import askfirst.Refusal;
 import askfirst.answers.Answers;
-import askfirst.demo.UnfairExamples;
 import askfirst.fairness.FairnessCheck;
 import askfirst.people.Person;
 import askfirst.people.Visitor;
 import askfirst.record.AnswerRecord;
-import askfirst.record.StoredAnswer;
+import askfirst.record.Tickets;
+import askfirst.rules.Decision;
 import askfirst.screens.ScreenBuilder;
 import askfirst.screens.WordsLibrary;
+import askfirst.types.Answer;
+import askfirst.types.Part;
 import askfirst.types.Presses;
 import askfirst.types.Purpose;
 import askfirst.types.RecordEntry;
-import askfirst.types.RefusedExample;
 import askfirst.types.SaveAnswersInput;
 import askfirst.types.SavedAnswers;
 import askfirst.types.Screen;
@@ -26,6 +27,7 @@ import com.netflix.graphql.dgs.DgsMutation;
 import com.netflix.graphql.dgs.DgsQuery;
 import com.netflix.graphql.dgs.InputArgument;
 import com.netflix.graphql.dgs.context.DgsContext;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
@@ -41,34 +43,42 @@ public class AskFirstApi {
     private final ScreenBuilder screens;
     private final WordsLibrary words;
     private final RecordReader reader;
-    private final UnfairExamples examples;
+    private final Tickets tickets;
 
     public AskFirstApi(Answers answers, AnswerRecord record, ScreenBuilder screens, WordsLibrary words,
-            RecordReader reader, UnfairExamples examples) {
+            RecordReader reader, Tickets tickets) {
         this.answers = answers;
         this.record = record;
         this.screens = screens;
         this.words = words;
         this.reader = reader;
-        this.examples = examples;
+        this.tickets = tickets;
     }
 
     @DgsQuery
     public Screen screen(@InputArgument ScreenName name, DgsDataFetchingEnvironment request) {
         Visitor visitor = visitor(request);
-        // Read once, so that the screen and the check go by the same answers.
-        Map<Purpose, StoredAnswer> newest = record.newest(visitor.person());
-        Screen screen = screens.build(name, visitor, answers.decisions(visitor.person(), newest));
+        Map<Purpose, Decision> decisions = decisionsFor(visitor.person());
+        Screen screen = screens.build(name, visitor, decisions);
         if (screen != null) {
-            FairnessCheck.refuseIfUnfair(screen, newest, words.get(screen.getTextVersion(), screen.getLanguage()));
+            Map<Purpose, Answer> theirAnswers = new EnumMap<>(Purpose.class);
+            decisions.forEach((purpose, decision) -> theirAnswers.put(purpose, decision.answerThatCounts()));
+            FairnessCheck.refuseIfUnfair(screen.getParts(), theirAnswers, words.get(screen.getTextVersion(), screen.getLanguage()));
         }
         return screen;
     }
 
-    /** Only runs when a client asks for this field. */
+    /** The two methods below only run when a client asks for these fields. */
+    @DgsData(parentType = "Screen", field = "ticket")
+    public String ticket(DgsDataFetchingEnvironment request) {
+        return tickets.issue(visitor(request).person(), request.<Screen>getSource());
+    }
+
     @DgsData(parentType = "Screen", field = "presses")
     public Presses presses(DgsDataFetchingEnvironment request) {
-        return FairnessCheck.presses(request.<Screen>getSource());
+        List<Part> parts = request.<Screen>getSource().getParts();
+        Presses presses = new Presses(FairnessCheck.presses(parts, Answer.YES), FairnessCheck.presses(parts, Answer.NO));
+        return presses.getYes() == null && presses.getNo() == null ? null : presses;
     }
 
     @DgsQuery
@@ -81,11 +91,6 @@ public class AskFirstApi {
         return reader.everythingAbout(visitor(request).person());
     }
 
-    @DgsQuery
-    public List<RefusedExample> refusedExamples() {
-        return examples.all();
-    }
-
     @DgsMutation
     public SavedAnswers saveAnswers(@InputArgument SaveAnswersInput input, DgsDataFetchingEnvironment request) {
         Visitor visitor = visitor(request);
@@ -94,8 +99,12 @@ public class AskFirstApi {
     }
 
     private List<Setting> settingsOf(Person person) {
-        return answers.decisions(person, record.newest(person)).entrySet().stream()
+        return decisionsFor(person).entrySet().stream()
                 .map(d -> new Setting(d.getKey(), d.getValue().on(), d.getValue().why())).toList();
+    }
+
+    private Map<Purpose, Decision> decisionsFor(Person person) {
+        return answers.decisions(person, record.newest(person));
     }
 
     private static Visitor visitor(DgsDataFetchingEnvironment request) {

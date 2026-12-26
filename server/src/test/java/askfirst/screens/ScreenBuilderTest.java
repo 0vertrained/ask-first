@@ -23,6 +23,7 @@ import java.io.IOException;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -30,10 +31,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 /** Who gets which screen. */
 class ScreenBuilderTest {
 
-    private static final int OLD_WORDS = 0;
-
     private static final StoredAnswer NO_TO_ADS_FROM_THE_BROWSER =
-            Given.answer(Purpose.ADS, Answer.NO, Source.BROWSER_SIGNAL, 1);
+            Given.answer(Purpose.ADS, Answer.NO, Source.BROWSER_SIGNAL);
 
     private final RuleTable rules = new RuleTable();
     private final WordsLibrary library = new WordsLibrary();
@@ -78,6 +77,24 @@ class ScreenBuilderTest {
         assertThat(words(footer)).contains("Opt-out request honored");
     }
 
+    /** She said no herself before she switched the signal on. She still has to see that it is followed. */
+    @Test
+    void theFooterAlsoSaysSoWhenThePersonHadAlreadySaidNo() {
+        Person person = Given.person("x", Region.CALIFORNIA, Kind.ADULT, "en");
+        StoredAnswer herOwnNo = Given.answer(Purpose.ADS, Answer.NO, Source.PERSON);
+
+        assertThat(words(screen(ScreenName.FOOTER, new Visitor(person, true), herOwnNo))).contains("Opt-out request honored");
+        assertThat(words(screen(ScreenName.FOOTER, new Visitor(person, false), herOwnNo))).doesNotContain("Opt-out request honored");
+    }
+
+    @Test
+    void outsideCaliforniaTheSignalChangesNothing() {
+        Person person = Given.person("x", Region.EU, Kind.ADULT, "en");
+
+        assertThat(questions(screen(ScreenName.CHOICES, new Visitor(person, true)))).hasSize(2);
+        assertThat(words(screen(ScreenName.FOOTER, new Visitor(person, true)))).hasSize(1);
+    }
+
     @Test
     void theTwoTestGroupsReadTheSameWordsInDifferentPlaces() {
         Screen a = screen(ScreenName.OPENING, Given.person(Given.SOMEBODY_IN_A, Region.EU, Kind.ADULT, "en"));
@@ -87,33 +104,36 @@ class ScreenBuilderTest {
         assertThat(firstChoice(a).getDetails()).isEmpty();
         assertThat(b.getParts()).doesNotHaveAnyElementsOfTypes(Link.class);
         assertThat(firstChoice(b).getDetails()).hasSize(3);
-        assertThat(firstChoice(a).getOptions()).isEqualTo(firstChoice(b).getOptions());
+        assertThat(firstChoice(a).getYes()).isEqualTo(firstChoice(b).getYes());
+        assertThat(firstChoice(a).getNo()).isEqualTo(firstChoice(b).getNo());
     }
 
     @Test
     void whenTheWordsHaveChangedPeopleAreAskedAgainAndToldWhy() {
         Visitor visitor = new Visitor(Given.person("x", Region.EU, Kind.ADULT, "en"), false);
+        Decision changed = Decision.about(rules.ruleFor(Region.EU, Kind.ADULT, Purpose.ADS),
+                Given.answer(Purpose.ADS, Answer.YES, Source.PERSON), true);
+        Decision unchanged = Decision.about(rules.ruleFor(Region.EU, Kind.ADULT, Purpose.MEASUREMENT),
+                Given.answer(Purpose.MEASUREMENT, Answer.YES, Source.PERSON), false);
 
-        Screen screen = screen(ScreenName.OPENING, visitor,
-                Given.answer(Purpose.ADS, Answer.YES, Source.PERSON, OLD_WORDS),
-                Given.answer(Purpose.MEASUREMENT, Answer.YES, Source.PERSON, 1));
+        Screen screen = builder.build(ScreenName.OPENING, visitor,
+                new EnumMap<>(Map.of(Purpose.ADS, changed, Purpose.MEASUREMENT, unchanged)));
 
         assertThat(questions(screen)).as("only what the new words are about").containsExactly(Purpose.ADS);
         assertThat(words(screen).get(1)).startsWith("We now use your data in a different way");
-        assertThat(firstChoice(screen).getOptions()).as("the old yes isn't marked")
-                .extracting(Option::getPicked).containsExactly(false, false);
+        assertThat(marked(screen)).as("the old yes isn't marked").isEmpty();
     }
 
     @Test
     void onlyTheirOwnAnswerIsMarked() {
         Person person = Given.person("x", Region.EU, Kind.ADULT, "en");
-        StoredAnswer yes = Given.answer(Purpose.ADS, Answer.YES, Source.PERSON, 1);
+        StoredAnswer yes = Given.answer(Purpose.ADS, Answer.YES, Source.PERSON);
 
         Screen before = screen(ScreenName.CHOICES, person);
         Screen after = screen(ScreenName.CHOICES, new Visitor(person, false), yes);
 
-        assertThat(firstChoice(before).getOptions()).extracting(Option::getPicked).containsExactly(false, false);
-        assertThat(firstChoice(after).getOptions()).extracting(Option::getPicked).containsExactly(true, false);
+        assertThat(marked(before)).isEmpty();
+        assertThat(marked(after)).containsExactly("Yes, tell them");
     }
 
     private Screen screen(ScreenName name, Person person) {
@@ -127,16 +147,20 @@ class ScreenBuilderTest {
         }
         Map<Purpose, Decision> decisions = new EnumMap<>(Purpose.class);
         for (Purpose purpose : Purpose.values()) {
-            StoredAnswer answer = newest.get(purpose);
-            boolean wordsHaveChanged = answer != null && answer.textVersion() == OLD_WORDS;
             decisions.put(purpose, Decision.about(
-                    rules.ruleFor(visitor.person().region(), visitor.person().kind(), purpose), answer, wordsHaveChanged));
+                    rules.ruleFor(visitor.person().region(), visitor.person().kind(), purpose), newest.get(purpose), false));
         }
         return builder.build(name, visitor, decisions);
     }
 
     private static Choice firstChoice(Screen screen) {
         return screen.getParts().stream().filter(Choice.class::isInstance).map(Choice.class::cast).findFirst().orElseThrow();
+    }
+
+    /** The labels of all answers that are marked. */
+    private static List<String> marked(Screen screen) {
+        return screen.getParts().stream().filter(Choice.class::isInstance).map(Choice.class::cast)
+                .flatMap(c -> Stream.of(c.getYes(), c.getNo())).filter(Option::getPicked).map(Option::getLabel).toList();
     }
 
     private static List<Purpose> questions(Screen screen) {

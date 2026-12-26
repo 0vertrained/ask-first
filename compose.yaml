@@ -21,15 +21,26 @@ services:
       retries: 60
     mem_limit: 256m
 
-  app:
+  # Creates or updates the tables and ends. Only this step knows the password of their owner.
+  tables:
     build: .
     image: ask-first
+    command: migrate
     depends_on:
       db:
         condition: service_healthy
     environment:
       DB_HOST: db
       DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:-local-owner}
+    mem_limit: 256m
+
+  app:
+    image: ask-first
+    depends_on:
+      tables:
+        condition: service_completed_successfully
+    environment:
+      DB_HOST: db
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:-local-app}
       # "next" makes the server send a part that today's clients have never heard of.
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}

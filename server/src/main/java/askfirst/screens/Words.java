@@ -4,10 +4,15 @@ import askfirst.types.Purpose;
 import java.util.List;
 import java.util.Map;
 
-/** Everything a screen can say, in one language and one version. The shape of a file in words/. */
+/**
+ * Everything a screen can say, in one language and one version. The shape of a file in words/.
+ *
+ * @param no how a no has to begin, for the fairness check
+ * @param putsOff words that put a question off instead of answering it, for the fairness check
+ */
 public record Words(
-        String yes,
-        String no,
+        List<String> no,
+        List<String> putsOff,
         Opening opening,
         Choices choices,
         Footer footer,

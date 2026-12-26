@@ -11,6 +11,7 @@ import askfirst.types.Purpose;
 import askfirst.types.Region;
 import askfirst.types.Source;
 import java.io.IOException;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
 
@@ -27,11 +28,12 @@ class DecisionTest {
     @ParameterizedTest(name = "{0} {1} {2}")
     @CsvFileSource(resources = "/rules-expected.csv", numLinesToSkip = 1)
     void eachRowDoesWhatTheTableSays(Region region, Kind kind, Purpose purpose, String noAnswerYet, String saidYes,
-            String saidNo, String yesToOldWords, String noToOldWords, String noFromTheBrowser) {
+            String saidNo, String yesToOldWords, String noToOldWords, String noFromTheBrowser,
+            String browserSignalIsANo) {
         Rule rule = rules.ruleFor(region, kind, purpose);
-        StoredAnswer yes = Given.answer(purpose, Answer.YES, Source.PERSON, 1);
-        StoredAnswer no = Given.answer(purpose, Answer.NO, Source.PERSON, 1);
-        StoredAnswer fromTheBrowser = Given.answer(purpose, Answer.NO, Source.BROWSER_SIGNAL, 1);
+        StoredAnswer yes = Given.answer(purpose, Answer.YES, Source.PERSON);
+        StoredAnswer no = Given.answer(purpose, Answer.NO, Source.PERSON);
+        StoredAnswer fromTheBrowser = Given.answer(purpose, Answer.NO, Source.BROWSER_SIGNAL);
 
         assertAll(
                 () -> assertThat(now(rule, null, false)).as("no answer yet").isEqualTo(noAnswerYet),
@@ -39,7 +41,17 @@ class DecisionTest {
                 () -> assertThat(now(rule, no, false)).as("said no").isEqualTo(saidNo),
                 () -> assertThat(now(rule, yes, true)).as("yes to old words").isEqualTo(yesToOldWords),
                 () -> assertThat(now(rule, no, true)).as("no to old words").isEqualTo(noToOldWords),
-                () -> assertThat(now(rule, fromTheBrowser, false)).as("no from the browser").isEqualTo(noFromTheBrowser));
+                () -> assertThat(now(rule, fromTheBrowser, false)).as("no from the browser").isEqualTo(noFromTheBrowser),
+                () -> assertThat(rule.browserSignalIsANo() ? "yes" : "no").as("browser signal").isEqualTo(browserSignalIsANo));
+    }
+
+    @Test
+    void anOldYesIsNoLongerCalledTheirs() throws IOException {
+        Rule california = rules.ruleFor(Region.CALIFORNIA, Kind.ADULT, Purpose.ADS);
+        StoredAnswer yes = Given.answer(Purpose.ADS, Answer.YES, Source.PERSON);
+
+        assertThat(Decision.about(california, yes, false).answerThatCounts()).isEqualTo(Answer.YES);
+        assertThat(Decision.about(california, yes, true).answerThatCounts()).as("it is on, but not because of that yes").isNull();
     }
 
     /** "on", "off", or "asks" for off and waiting for an answer. */

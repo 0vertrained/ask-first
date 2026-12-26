@@ -101,6 +101,62 @@ test('an answer whose confirmation got lost is sent again and counts once', asyn
   expect(await record(page.request)).toHaveLength(2)
 })
 
+test('changing a mind after a lost confirmation counts too', async ({ page }) => {
+  await be(page.request, 'owen')
+  await openWeb(page)
+  let lost = false
+  await page.route('**/graphql', async (route) => {
+    if (!lost && route.request().postData()?.includes('SaveAnswers')) {
+      lost = true
+      await route.fetch()
+      await route.abort()
+    } else {
+      await route.continue()
+    }
+  })
+  await answerAll(screen(page), 'YES')
+  await expect(screen(page).getByRole('alert').filter({ hasText: "won't count twice" })).toBeVisible()
+
+  await answerAll(screen(page), 'NO')
+
+  await showing(page, 'FOOTER')
+  await expect(page.locator('[data-purpose="ADS"][data-on="false"]')).toContainText('Owen said no.')
+  expect(await record(page.request)).toHaveLength(4)
+})
+
+test('an accident on the server is not taken for success', async ({ page }) => {
+  await be(page.request, 'owen')
+  await openWeb(page)
+  await page.route('**/graphql', (route) =>
+    route.request().postData()?.includes('SaveAnswers')
+      ? route.fulfill({ status: 500, json: { status: 500, error: 'Internal Server Error' } })
+      : route.continue(),
+  )
+  await answerAll(screen(page), 'NO')
+
+  await expect(screen(page).getByRole('alert').filter({ hasText: "That didn't reach us" })).toBeVisible()
+  await showing(page, 'OPENING')
+})
+
+test('when the server refuses an answer, the person gets the screen of today', async ({ page }) => {
+  await be(page.request, 'owen')
+  await openWeb(page)
+  let asked = 0
+  await page.route('**/graphql', (route) => {
+    const body = route.request().postData() ?? ''
+    if (body.includes('query GetScreen')) asked++
+    return body.includes('SaveAnswers')
+      ? route.fulfill({ json: { data: null, errors: [{ message: 'old words', extensions: { code: 'OUTDATED' } }] } })
+      : route.continue()
+  })
+  await answerAll(screen(page), 'YES')
+
+  await expect(screen(page).locator('input:checked'), 'nothing is carried over from the old screen').toHaveCount(0)
+  await showing(page, 'OPENING')
+  expect(asked).toBe(1)
+  expect(await record(page.request)).toEqual([])
+})
+
 test('the page asks nobody but its own server for anything', async ({ page, baseURL }) => {
   const strangers: string[] = []
   const complaints: string[] = []

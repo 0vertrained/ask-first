@@ -3,6 +3,7 @@ import './tv.css'
 import type { Action, Answer, ScreenName } from '../generated/graphql'
 import { FILMS } from '../shared/films'
 import {
+  answersOf,
   everything,
   getScreen,
   pickedBefore,
@@ -12,7 +13,7 @@ import {
   type Part,
   type PartOf,
   type Picked,
-  type Shown,
+  type Screen,
 } from '../shared/screen'
 
 // A second client: no React, a remote control instead of a mouse, and not a line on the server for it.
@@ -22,7 +23,7 @@ const CLIENT = 'tv 1.0'
 const tv = document.getElementById('tv')!
 const ring = document.getElementById('ring')!
 
-let shown: Shown | null = null
+let screen: Screen | null = null
 let picked: Picked = {}
 let before: ScreenName = 'OPENING'
 /** Where the remote is. */
@@ -59,28 +60,29 @@ function drawChoice(part: PartOf<'Choice'>): HTMLElement {
   answers.dataset.purpose = part.purpose
   answers.setAttribute('role', 'radiogroup')
   answers.setAttribute('aria-labelledby', question.id)
-  const options = part.options.map((option) => {
-    const half = element('div', option.label)
-    half.id = `${part.id}-${option.answer}`
-    half.dataset.answer = option.answer
+  for (const { answer, label } of answersOf(part)) {
+    const half = element('div', label)
+    half.id = `${part.id}-${answer}`
+    half.dataset.answer = answer
     half.setAttribute('role', 'radio')
-    half.addEventListener('click', () => pick(option.answer))
-    return half
-  })
-  answers.append(...options)
+    half.addEventListener('click', () => pick(answer))
+    answers.append(half)
+  }
 
   function pick(answer?: Answer) {
     if (answer) picked[part.purpose] = answer
-    const index = part.options.findIndex((option) => option.answer === picked[part.purpose])
-    answers.dataset.rests = ['left', 'right'][index] ?? 'middle'
-    options.forEach((half, i) => half.setAttribute('aria-checked', String(i === index)))
-    if (index >= 0) {
-      answers.setAttribute('aria-activedescendant', options[index]!.id)
+    const now = picked[part.purpose]
+    answers.dataset.rests = now ? { YES: 'left', NO: 'right' }[now] : 'middle'
+    for (const half of answers.children) {
+      half.setAttribute('aria-checked', String((half as HTMLElement).dataset.answer === now))
+    }
+    if (now) {
+      answers.setAttribute('aria-activedescendant', `${part.id}-${now}`)
       missing.textContent = ''
     }
   }
-  answers.addEventListener('left', () => pick(part.options[0]!.answer))
-  answers.addEventListener('right', () => pick(part.options.at(-1)!.answer))
+  answers.addEventListener('left', () => pick('YES'))
+  answers.addEventListener('right', () => pick('NO'))
   answers.addEventListener('missing', () => (missing.textContent = part.ifMissing))
   pick()
 
@@ -89,43 +91,50 @@ function drawChoice(part: PartOf<'Choice'>): HTMLElement {
 }
 
 function press(action: Action) {
-  if (!shown) return
-  if (action === 'BACK') shown.screen.name === 'DETAILS' ? go(before, picked) : go('OPENING')
-  if (action === 'SAVE') saveAndGoOn(picked)
-  if (action === 'YES_TO_ALL') saveAndGoOn(everything(shown.screen, 'YES'))
-  if (action === 'NO_TO_ALL') saveAndGoOn(everything(shown.screen, 'NO'))
+  if (!screen) return
+  if (action === 'BACK') goBack()
+  if (action === 'SAVE') saveAndGoOn(screen, picked)
+  if (action === 'YES_TO_ALL') saveAndGoOn(screen, everything(screen, 'YES'))
+  if (action === 'NO_TO_ALL') saveAndGoOn(screen, everything(screen, 'NO'))
 }
 
-async function saveAndGoOn(answers: Picked) {
-  const missing = unanswered(shown!.screen, answers).map((purpose) => question(purpose))
+/** For the button on the screen and for the back key of the remote. There is no way back past an open question. */
+function goBack() {
+  if (screen?.name === 'DETAILS') go(before, picked)
+  if (screen?.name === 'CHOICES') go('OPENING')
+}
+
+async function saveAndGoOn(screen: Screen, answers: Picked) {
+  const missing = unanswered(screen, answers).map((purpose) => question(purpose))
   if (missing.length > 0) {
     missing.forEach((question) => question?.dispatchEvent(new Event('missing')))
     stand(missing[0]!)
     return
   }
   try {
-    await save(shown!, answers, CLIENT)
-  } catch {
-    say(shown!.screen.ifSavingFails)
-    return
+    const taken = await save(screen, answers, CLIENT)
+    await go(taken ? 'OPENING' : screen.name)
+  } catch (error) {
+    console.error(error)
+    say(screen.ifSavingFails)
   }
-  await go('OPENING')
 }
 
 async function go(name: ScreenName, keep: Picked = {}) {
-  if (shown) before = shown.screen.name
+  if (screen) before = screen.name
   try {
     // Nothing to ask means the home page, and the server fills the lines at its bottom.
-    shown = (await getScreen(name)) ?? (await getScreen('FOOTER'))
+    screen = (await getScreen(name)) ?? (await getScreen('FOOTER'))
   } catch (error) {
     console.error(error)
-    shown = null
-    tv.replaceChildren(element('h1', 'Halfmoon'))
+    screen = null
+    tv.replaceChildren(element('h1', 'Halfmoon'), pressable('Try again', () => go(name, keep)))
     say(whyNoScreen(error))
+    stand(stops()[0])
     return
   }
-  const { screen } = shown!
-  picked = { ...pickedBefore(screen), ...keep }
+  if (!screen) return
+  picked = { ...pickedBefore(screen.parts), ...keep }
   document.body.dataset.screen = screen.name
   tv.lang = screen.language
   tv.replaceChildren(...(screen.name === 'FOOTER' ? [element('h1', 'Halfmoon'), films()] : []), ...screen.parts.map(draw))
@@ -160,14 +169,26 @@ function stand(stop: HTMLElement | undefined | null) {
   })
 }
 
-document.addEventListener('keydown', (event) => {
+/** One stop up or down. Where there is none, the text moves, in case it is longer than the screen. */
+function move(by: 1 | -1) {
   const all = stops()
+  const next = all[all.indexOf(here!) + by]
+  if (next) stand(next)
+  else scrollBy({ top: (by * innerHeight) / 2 })
+}
+
+document.addEventListener('keydown', (event) => {
   const keys: Record<string, () => void> = {
-    ArrowUp: () => stand(all[all.indexOf(here!) - 1]),
-    ArrowDown: () => stand(all[all.indexOf(here!) + 1]),
+    ArrowUp: () => move(-1),
+    ArrowDown: () => move(1),
     ArrowLeft: () => here?.dispatchEvent(new Event('left')),
     ArrowRight: () => here?.dispatchEvent(new Event('right')),
     Enter: () => here?.click(),
+    // Remotes disagree about the name of this key.
+    Escape: goBack,
+    Backspace: goBack,
+    GoBack: goBack,
+    BrowserBack: goBack,
   }
   if (!keys[event.key]) return
   event.preventDefault()

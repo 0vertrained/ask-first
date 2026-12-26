@@ -9,7 +9,6 @@ import {
   ViewTransition,
 } from 'react'
 import type { Action, Answer, Purpose, ScreenName } from '../generated/graphql'
-import { Refused } from '../shared/api'
 import {
   everything,
   getScreen,
@@ -18,7 +17,7 @@ import {
   unanswered,
   whyNoScreen,
   type Picked,
-  type Shown,
+  type Screen,
 } from '../shared/screen'
 import './halfmoon.css'
 import { Home } from './Home'
@@ -41,7 +40,7 @@ type Props = {
  * test groups.
  */
 export function Halfmoon({ onShow, pointedAt, onPoint }: Props) {
-  const [shown, setShown] = useState<Shown | null>(null)
+  const [screen, setScreen] = useState<Screen | null>(null)
   const [picked, setPicked] = useState<Picked>({})
   const [showMissing, setShowMissing] = useState(false)
   const [trouble, setTrouble] = useState('')
@@ -57,14 +56,14 @@ export function Halfmoon({ onShow, pointedAt, onPoint }: Props) {
         // Nothing to ask means the home page, and the server fills the lines at its bottom.
         const next = (await getScreen(name)) ?? (await getScreen('FOOTER'))
         startTransition(() => {
-          addTransitionType(next?.screen.name === 'FOOTER' ? 'home' : 'screen')
-          setShown(next)
-          setPicked(next ? { ...pickedBefore(next.screen), ...keep } : {})
+          addTransitionType(next?.name === 'FOOTER' ? 'home' : 'screen')
+          setScreen(next)
+          setPicked(next ? { ...pickedBefore(next.parts), ...keep } : {})
         })
-        if (next) onShow?.(next.screen.name)
+        if (next) onShow?.(next.name)
       } catch (error) {
         console.error(error)
-        setShown(null)
+        setScreen(null)
         setTrouble(whyNoScreen(error))
       }
     },
@@ -80,63 +79,63 @@ export function Halfmoon({ onShow, pointedAt, onPoint }: Props) {
     if (!movedByThePerson.current) return
     movedByThePerson.current = false
     page.current?.querySelector<HTMLElement>('.screen h2')?.focus()
-  }, [shown])
+  }, [screen])
 
   async function go(name: ScreenName, keep?: Picked) {
     movedByThePerson.current = true
     await show(name, keep)
   }
 
-  async function saveAndGoOn(shown: Shown, answers: Picked) {
-    if (unanswered(shown.screen, answers).length > 0) {
+  async function saveAndGoOn(screen: Screen, answers: Picked) {
+    if (unanswered(screen, answers).length > 0) {
       setShowMissing(true)
       return
     }
     try {
-      await save(shown, answers, CLIENT)
+      const taken = await save(screen, answers, CLIENT)
+      await go(taken ? 'OPENING' : screen.name)
     } catch (error) {
-      setTrouble(error instanceof Refused ? error.message : shown.screen.ifSavingFails)
-      return
+      console.error(error)
+      setTrouble(screen.ifSavingFails)
     }
-    await go('OPENING')
   }
 
   function press(action: Action) {
-    if (!shown) return
+    if (!screen) return
     const does: Record<Action, () => void> = {
-      SAVE: () => saveAndGoOn(shown, picked),
-      YES_TO_ALL: () => saveAndGoOn(shown, everything(shown.screen, 'YES')),
-      NO_TO_ALL: () => saveAndGoOn(shown, everything(shown.screen, 'NO')),
-      BACK: () => (shown.screen.name === 'DETAILS' ? go(cameFrom.current, picked) : go('OPENING')),
+      SAVE: () => saveAndGoOn(screen, picked),
+      YES_TO_ALL: () => saveAndGoOn(screen, everything(screen, 'YES')),
+      NO_TO_ALL: () => saveAndGoOn(screen, everything(screen, 'NO')),
+      BACK: () => (screen.name === 'DETAILS' ? go(cameFrom.current, picked) : go('OPENING')),
     }
     does[action]?.()
   }
 
   function open(name: ScreenName) {
-    if (shown) cameFrom.current = shown.screen.name
+    if (screen) cameFrom.current = screen.name
     go(name, picked)
   }
 
   const onScreen = useMemo(
     () => ({
       picked,
-      missing: shown && showMissing ? unanswered(shown.screen, picked) : [],
+      missing: screen && showMissing ? unanswered(screen, picked) : [],
       pick: (purpose: Purpose, answer: Answer) => setPicked((earlier) => ({ ...earlier, [purpose]: answer })),
       press,
       open,
       pointedAt,
       onPoint,
     }),
-    [picked, shown, showMissing, pointedAt, onPoint],
+    [picked, screen, showMissing, pointedAt, onPoint],
   )
 
   return (
     <OnScreenContext value={onScreen}>
-      <div className="halfmoon" ref={page} lang={shown?.screen.language}>
-        {shown && (
-          <ViewTransition key={shown.screen.name} default="none" enter={{ home: 'moonrise', default: 'auto' }} exit="auto">
-            <div className="screen" data-screen={shown.screen.name}>
-              {shown.screen.name === 'FOOTER' ? <Home footer={shown.screen.parts} /> : <Parts parts={shown.screen.parts} />}
+      <div className="halfmoon" ref={page} lang={screen?.language}>
+        {screen && (
+          <ViewTransition key={screen.name} default="none" enter={{ home: 'moonrise', default: 'auto' }} exit="auto">
+            <div className="screen" data-screen={screen.name}>
+              {screen.name === 'FOOTER' ? <Home footer={screen.parts} /> : <Parts parts={screen.parts} />}
             </div>
           </ViewTransition>
         )}

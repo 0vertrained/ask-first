@@ -19,6 +19,7 @@ public final class Browser {
     private final String server;
     private final HttpClient http = HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
     private final boolean sendsGlobalPrivacyControl;
+    private String id;
 
     public Browser(int port, boolean sendsGlobalPrivacyControl) {
         this.server = "http://localhost:" + port;
@@ -26,12 +27,16 @@ public final class Browser {
     }
 
     /** Signs in as a new person who is just like the given one, so that tests don't get in each other's way. */
-    public String signInAsNew(String person) {
-        return post("/demo/sign-in", Map.of("person", person, "startOver", true)).get("id").asString();
+    public void signInAsNew(String person) {
+        id = post("/demo/sign-in", Map.of("person", person, "startOver", true)).get("id").asString();
     }
 
-    public void signInAs(String id) {
-        post("/demo/sign-in", Map.of("person", id, "startOver", false));
+    public void signInAs(String person) {
+        id = post("/demo/sign-in", Map.of("person", person, "startOver", false)).get("id").asString();
+    }
+
+    public String id() {
+        return id;
     }
 
     /** @return the whole answer, with "data" and maybe "errors" */
@@ -43,23 +48,28 @@ public final class Browser {
         return ask("""
                 query($name: ScreenName!) {
                   screen(name: $name) {
-                    textVersion testGroup presses { yes no }
-                    parts { __typename id inWords ... on Choice { purpose options { answer picked } } }
+                    ticket textVersion testGroup presses { yes no }
+                    parts { __typename id inWords ... on Choice { purpose yes { picked } no { picked } } }
                   }
                 }
                 """, Map.of("name", name));
     }
 
-    public JsonNode save(UUID submission, Map<String, String> answers) {
-        return save(submission, 1, answers);
+    /** Opens a screen and answers it, the way a person does. */
+    public JsonNode answer(String screen, Map<String, String> answers) {
+        return save(ticketFor(screen), UUID.randomUUID(), answers);
     }
 
-    public JsonNode save(UUID submission, int textVersion, Map<String, String> answers) {
+    public String ticketFor(String screen) {
+        return screen(screen).at("/data/screen/ticket").asString();
+    }
+
+    public JsonNode save(String ticket, UUID submission, Map<String, String> answers) {
         return ask("""
                 mutation($input: SaveAnswersInput!) {
                   saveAnswers(input: $input) { added settings { purpose on why } }
                 }
-                """, Map.of("input", Map.of("submissionId", submission, "textVersion", textVersion, "client", "test 1.0",
+                """, Map.of("input", Map.of("ticket", ticket, "submissionId", submission, "client", "test 1.0",
                 "answers", answers.entrySet().stream()
                         .map(a -> Map.of("purpose", a.getKey(), "answer", a.getValue())).toList())));
     }
@@ -69,7 +79,7 @@ public final class Browser {
     }
 
     public JsonNode record() {
-        return ask("{ myRecord { purpose answer cameFrom question textVersion language region testGroup client savedAt } }",
+        return ask("{ myRecord { purpose answer cameFrom question textVersion language region rule testGroup client savedAt } }",
                 Map.of()).at("/data/myRecord");
     }
 

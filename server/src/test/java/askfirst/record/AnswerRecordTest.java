@@ -20,7 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-/** The record can only be added to, and the same submission counts once. */
+/** The record can only be added to, the same submission counts once, and nobody can touch somebody else's. */
 @DatabaseTest
 class AnswerRecordTest {
 
@@ -37,60 +37,72 @@ class AnswerRecordTest {
         "UPDATE answer SET answer = 'YES'",
         "DELETE FROM answer",
         "TRUNCATE answer",
-        "DROP TABLE answer",
-        "ALTER TABLE answer DROP CONSTRAINT answer_answer_check"
+        "UPDATE ticket SET text_version = 1",
+        "DELETE FROM ticket"
     })
-    void theServersDatabaseUserCannotChangeOrDeleteAnAnswer(String sql) {
-        assertThatThrownBy(() -> db.sql(sql).update())
-                .hasStackTraceContaining(sql.startsWith("DROP") || sql.startsWith("ALTER")
-                        ? "must be owner of table answer" : "permission denied for table answer");
+    void theServersDatabaseUserCannotChangeOrDeleteWhatIsOnRecord(String sql) {
+        assertThatThrownBy(() -> db.sql(sql).update()).hasStackTraceContaining("permission denied for table");
+    }
+
+    @Test
+    void norTearItDownOrGiveItselfMoreRights() {
+        assertThatThrownBy(() -> db.sql("DROP TABLE answer").update()).hasStackTraceContaining("must be owner of table answer");
+        assertThatThrownBy(() -> db.sql("ALTER TABLE answer DROP CONSTRAINT answer_answer_check").update())
+                .hasStackTraceContaining("must be owner of table answer");
+        // PostgreSQL only warns here and grants nothing.
+        db.sql("GRANT UPDATE ON answer TO ask_first_app").update();
+        assertThatThrownBy(() -> db.sql("UPDATE answer SET answer = 'YES'").update())
+                .hasStackTraceContaining("permission denied for table answer");
     }
 
     @Test
     void aRepeatedSubmitChangesNothing() {
-        Browser anna = new Browser(port, false);
-        anna.signInAsNew("anna");
+        Browser owen = signedIn("owen", false);
+        String ticket = owen.ticketFor("OPENING");
         UUID submission = UUID.randomUUID();
 
-        assertThat(anna.save(submission, NO_TO_BOTH).at("/data/saveAnswers/added").asInt()).isEqualTo(2);
-        assertThat(anna.save(submission, NO_TO_BOTH).at("/data/saveAnswers/added").asInt()).isZero();
-        assertThat(anna.record()).hasSize(2);
+        assertThat(added(owen.save(ticket, submission, NO_TO_BOTH))).isEqualTo(2);
+        assertThat(added(owen.save(ticket, submission, NO_TO_BOTH))).isZero();
+        assertThat(owen.record()).hasSize(2);
     }
 
     @Test
     void theSameSubmitAtTheSameMomentCountsOnce() throws Exception {
-        Browser anna = new Browser(port, false);
-        anna.signInAsNew("anna");
+        Browser owen = signedIn("owen", false);
+        String ticket = owen.ticketFor("OPENING");
         UUID submission = UUID.randomUUID();
 
-        List<Integer> added = atOnce(20, () -> anna.save(submission, NO_TO_BOTH).at("/data/saveAnswers/added").asInt());
+        List<Integer> added = atOnce(20, () -> added(owen.save(ticket, submission, NO_TO_BOTH)));
 
         assertThat(added.stream().mapToInt(Integer::intValue).sum()).isEqualTo(2);
-        assertThat(anna.record()).hasSize(2);
+        assertThat(owen.record()).hasSize(2);
     }
 
     @Test
     void aSubmissionCannotBeUsedAgainForAnotherAnswer() {
-        Browser anna = new Browser(port, false);
-        anna.signInAsNew("anna");
+        Browser owen = signedIn("owen", false);
+        String ticket = owen.ticketFor("OPENING");
         UUID submission = UUID.randomUUID();
-        anna.save(submission, NO_TO_BOTH);
+        owen.save(ticket, submission, NO_TO_BOTH);
 
-        var answer = anna.save(submission, Map.of("ADS", "YES", "MEASUREMENT", "NO"));
+        var answer = owen.save(ticket, submission, Map.of("ADS", "YES", "MEASUREMENT", "NO"));
 
         assertThat(answer.at("/errors/0/extensions/code").asString()).isEqualTo("SUBMISSION_REUSED");
-        assertThat(anna.record()).hasSize(2);
-        assertThat(anna.settings().get(0).get("on").asBoolean()).isFalse();
+        assertThat(owen.record()).hasSize(2);
+        assertThat(owen.settings().get(0).get("on").asBoolean()).isFalse();
     }
 
     @Test
     void eitherAllAnswersOfAScreenAreStoredOrNone() {
-        Browser carmen = new Browser(port, true);
-        carmen.signInAsNew("carmen");
+        Browser carmen = signedIn("carmen", false);
+        String ticket = carmen.ticketFor("CHOICES");
+        Browser withSignal = new Browser(port, true);
+        withSignal.signInAs(carmen.id());
+        withSignal.settings();
         int before = carmen.record().size();
 
-        // Her browser says no to ads, so a yes to ads is refused, and the other answer goes with it.
-        var answer = carmen.save(UUID.randomUUID(), Map.of("MEASUREMENT", "NO", "ADS", "YES"));
+        // Her browser says no to ads by now, so a yes to ads is refused, and the other answer goes with it.
+        var answer = withSignal.save(ticket, UUID.randomUUID(), Map.of("MEASUREMENT", "NO", "ADS", "YES"));
 
         assertThat(answer.at("/errors/0/extensions/code").asString()).isEqualTo("NOT_ALLOWED");
         assertThat(carmen.record()).hasSize(before);
@@ -98,8 +110,7 @@ class AnswerRecordTest {
 
     @Test
     void theBrowsersSignalIsStoredOnceHoweverManyRequestsCarryIt() throws Exception {
-        Browser carmen = new Browser(port, true);
-        carmen.signInAsNew("carmen");
+        Browser carmen = signedIn("carmen", true);
 
         atOnce(20, carmen::settings);
 
@@ -107,7 +118,44 @@ class AnswerRecordTest {
             assertThat(entry.get("purpose").asString()).isEqualTo("ADS");
             assertThat(entry.get("answer").asString()).isEqualTo("NO");
             assertThat(entry.get("cameFrom").asString()).isEqualTo("BROWSER_SIGNAL");
+            assertThat(entry.get("question").isNull()).as("nobody was asked").isTrue();
         });
+    }
+
+    /** The id for the browser's signal can be guessed. That must not help anybody. */
+    @Test
+    void nobodyCanUseUpAnIdThatSomebodyElseNeeds() {
+        Browser carmen = signedIn("carmen", true);
+        Browser owen = signedIn("owen", false);
+        UUID theIdCarmensBrowserWillGet = UUID.nameUUIDFromBytes("browser signal 0".getBytes());
+
+        assertThat(added(owen.save(owen.ticketFor("OPENING"), theIdCarmensBrowserWillGet, NO_TO_BOTH))).isEqualTo(2);
+        carmen.settings();
+
+        assertThat(carmen.record()).singleElement()
+                .satisfies(entry -> assertThat(entry.get("cameFrom").asString()).isEqualTo("BROWSER_SIGNAL"));
+    }
+
+    @Test
+    void nobodyCanAnswerAScreenThatWasShownToSomebodyElse() {
+        Browser owen = signedIn("owen", false);
+        Browser anna = signedIn("anna", false);
+
+        var answer = anna.save(owen.ticketFor("OPENING"), UUID.randomUUID(), Map.of("ADS", "YES"));
+
+        assertThat(answer.at("/errors/0/extensions/code").asString()).isEqualTo("NOT_ALLOWED");
+        assertThat(anna.record()).isEmpty();
+        assertThat(owen.record()).isEmpty();
+    }
+
+    private Browser signedIn(String person, boolean sendsGlobalPrivacyControl) {
+        Browser browser = new Browser(port, sendsGlobalPrivacyControl);
+        browser.signInAsNew(person);
+        return browser;
+    }
+
+    private static int added(tools.jackson.databind.JsonNode answer) {
+        return answer.at("/data/saveAnswers/added").asInt();
     }
 
     private static <T> List<T> atOnce(int times, Callable<T> task) throws Exception {

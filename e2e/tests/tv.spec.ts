@@ -10,8 +10,12 @@ async function withTheRemote(page: Page, answer: Answer): Promise<number> {
   }
   const last = page.getByRole('button', { name: 'Save my answers' })
   while (!(await last.evaluate((button) => button === document.activeElement))) {
-    const onAQuestion = await page.evaluate(() => document.activeElement?.matches('.halves'))
-    if (onAQuestion) await press(answer === 'YES' ? 'ArrowLeft' : 'ArrowRight')
+    // Nobody presses for an answer that is already there. If the TV started on yes, yes would take less here.
+    const isMissing = await page.evaluate((answer) => {
+      const wanted = document.activeElement?.querySelector(`[data-answer="${answer}"]`)
+      return wanted?.getAttribute('aria-checked') === 'false'
+    }, answer)
+    if (isMissing) await press(answer === 'YES' ? 'ArrowLeft' : 'ArrowRight')
     await press('ArrowDown')
   }
   await press('Enter')
@@ -40,6 +44,28 @@ test('nothing is picked until somebody picks it', async ({ page }) => {
   await openTv(page)
   await expect(page.locator('.halves[data-rests="middle"]')).toHaveCount(2)
   await expect(page.locator('[aria-checked="true"]')).toHaveCount(0)
+})
+
+test('the back key leaves the choices as they were', async ({ page }) => {
+  await be(page.request, 'carmen')
+  await openTv(page)
+  await showing(page, 'FOOTER')
+  await page.keyboard.press('Enter')
+  await showing(page, 'CHOICES')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Escape')
+  await showing(page, 'FOOTER')
+  expect(await record(page.request)).toEqual([])
+})
+
+test('when the server is gone, the TV offers to try again', async ({ page }) => {
+  await be(page.request, 'owen')
+  await page.route('**/graphql', (route) => route.abort())
+  await openTv(page)
+  await expect(page.getByRole('alert')).toHaveText(/can't be shown right now/)
+  await page.unroute('**/graphql')
+  await page.keyboard.press('Enter')
+  await showing(page, 'OPENING')
 })
 
 test('the TV says everything the web page says', async ({ page }) => {

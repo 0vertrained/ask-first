@@ -1,6 +1,7 @@
 # English, version 1. People have answered to these words, so they never change. New words are version 2.
-yes: "Yes"
-no: "No"
+# For the fairness check: how a no has to begin, and words that only put the question off.
+no: ["No", "Decline"]
+putsOff: ["later", "not now", "remind"]
 
 opening:
   heading: "Your data, your choice"

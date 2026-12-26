@@ -9,6 +9,9 @@ services:
       - ./db:/docker-entrypoint-initdb.d:ro
     tmpfs: /var/lib/postgresql
 
+  tables:
+    extends: { file: compose.yaml, service: tables }
+
   today:
     extends: { file: compose.yaml, service: app }
     ports: !reset []
@@ -31,10 +34,9 @@ services:
     build: { context: ., target: server }
     command: ./gradlew --no-daemon --quiet --offline --rerun-tasks test databaseTest
     depends_on:
-      db: { condition: service_healthy }
+      tables: { condition: service_completed_successfully }
     environment:
       DB_HOST: db
-      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:-local-owner}
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:-local-app}
     mem_limit: 1500m
 

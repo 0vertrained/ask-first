@@ -19,11 +19,11 @@ public record Decision(boolean on, boolean ask, Why why) {
         return switch (rule.mode()) {
             case NEVER -> new Decision(false, false, Why.NEVER_FOR_CHILDREN);
             case ASK_FIRST -> askFirst(newest, wordsHaveChanged);
-            case ON_UNTIL_NO -> onUntilNo(newest);
+            case ON_UNTIL_NO -> onUntilNo(newest, wordsHaveChanged);
         };
     }
 
-    /** New words only ever switch something off: an old yes no longer counts, and people are asked again. */
+    /** An old yes doesn't answer new words, so it is off and the person is asked again. */
     private static Decision askFirst(StoredAnswer newest, boolean wordsHaveChanged) {
         if (newest == null) {
             return new Decision(false, true, Why.NOT_ANSWERED_YET);
@@ -36,14 +36,15 @@ public record Decision(boolean on, boolean ask, Why why) {
                 : new Decision(false, false, whoSaidNo(newest));
     }
 
-    /** A no stays a no, whatever the words say today. */
-    private static Decision onUntilNo(StoredAnswer newest) {
-        if (newest == null) {
-            return new Decision(true, false, Why.ON_UNTIL_NO);
+    /**
+     * A no stays a no, whatever the words say today. An old yes doesn't answer new words here either. It
+     * stays on, but because of the rule and not because of that yes.
+     */
+    private static Decision onUntilNo(StoredAnswer newest, boolean wordsHaveChanged) {
+        if (newest != null && newest.answer() == Answer.NO) {
+            return new Decision(false, false, whoSaidNo(newest));
         }
-        return newest.answer() == Answer.YES
-                ? new Decision(true, false, Why.SAID_YES)
-                : new Decision(false, false, whoSaidNo(newest));
+        return new Decision(true, false, newest == null || wordsHaveChanged ? Why.ON_UNTIL_NO : Why.SAID_YES);
     }
 
     private static Why whoSaidNo(StoredAnswer newest) {

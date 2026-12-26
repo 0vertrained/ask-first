@@ -2,7 +2,8 @@ import {
   GetScreenDocument,
   SaveAnswersDocument,
   type Answer,
-  type PartsFragment,
+  type AnyPartFragment,
+  type GetScreenQuery,
   type Purpose,
   type ScreenName,
 } from '../generated/graphql'
@@ -10,17 +11,13 @@ import { ask, Refused } from './api'
 
 // What both clients know about a screen. How it looks is up to each of them.
 
-export type Screen = PartsFragment
-export type Part = Screen['parts'][number]
+export type Screen = NonNullable<GetScreenQuery['screen']>
+export type Part = AnyPartFragment
 export type PartOf<Name extends Part['__typename']> = Extract<Part, { __typename: Name }>
 export type Picked = Partial<Record<Purpose, Answer>>
 
-/** One screen on display. Its submission id stays the same when somebody presses save twice. */
-export type Shown = { screen: Screen; submissionId: string }
-
-export async function getScreen(name: ScreenName): Promise<Shown | null> {
-  const { screen } = await ask(GetScreenDocument, { name })
-  return screen && { screen, submissionId: crypto.randomUUID() }
+export async function getScreen(name: ScreenName): Promise<Screen | null> {
+  return (await ask(GetScreenDocument, { name })).screen
 }
 
 /** What to say when there is no screen. The server can't be asked for these words, so they are here. */
@@ -30,37 +27,62 @@ export function whyNoScreen(error: unknown): string {
     : "This screen can't be shown right now. Nothing new was switched on."
 }
 
-export function questions(screen: Screen): PartOf<'Choice'>[] {
-  return screen.parts.filter((part) => part.__typename === 'Choice')
+export function questions(parts: Part[]): PartOf<'Choice'>[] {
+  return parts.filter((part) => part.__typename === 'Choice')
+}
+
+/** Yes on the left and no on the right, on every client and in every question. */
+export function answersOf({ yes, no }: PartOf<'Choice'>) {
+  return [
+    { answer: 'YES' as Answer, ...yes },
+    { answer: 'NO' as Answer, ...no },
+  ]
 }
 
 /** The answers the server marked, because the person gave them before. */
-export function pickedBefore(screen: Screen): Picked {
+export function pickedBefore(parts: Part[]): Picked {
   const picked: Picked = {}
-  for (const question of questions(screen)) {
-    const before = question.options.find((option) => option.picked)
+  for (const question of questions(parts)) {
+    const before = answersOf(question).find((option) => option.picked)
     if (before) picked[question.purpose] = before.answer
   }
   return picked
 }
 
 export function everything(screen: Screen, answer: Answer): Picked {
-  return Object.fromEntries(questions(screen).map((question) => [question.purpose, answer]))
+  return Object.fromEntries(questions(screen.parts).map((question) => [question.purpose, answer]))
 }
 
 export function unanswered(screen: Screen, picked: Picked): Purpose[] {
-  return questions(screen)
+  return questions(screen.parts)
     .map((question) => question.purpose)
     .filter((purpose) => !picked[purpose])
 }
 
-export async function save({ screen, submissionId }: Shown, picked: Picked, client: string) {
-  await ask(SaveAnswersDocument, {
-    input: {
-      submissionId,
-      textVersion: screen.textVersion,
-      client,
-      answers: questions(screen).map(({ purpose }) => ({ purpose, answer: picked[purpose]! })),
-    },
-  })
+/** The last answers that were sent and never confirmed. */
+let unconfirmed: { answers: string; submissionId: string } | undefined
+
+/**
+ * Saves the answers. If the server's reply gets lost, nobody knows whether they arrived. Pressing save
+ * again with the same answers sends the same id, so they count once. Other answers get an id of their
+ * own, so a changed mind counts too.
+ *
+ * @returns whether the server took them. If not, this screen is out of date and has to be asked for again.
+ */
+export async function save(screen: Screen, picked: Picked, client: string): Promise<boolean> {
+  const answers = questions(screen.parts).map(({ purpose }) => ({ purpose, answer: picked[purpose]! }))
+  const same = JSON.stringify([screen.ticket, answers])
+  if (unconfirmed?.answers !== same) unconfirmed = { answers: same, submissionId: crypto.randomUUID() }
+  try {
+    await ask(SaveAnswersDocument, {
+      input: { ticket: screen.ticket!, submissionId: unconfirmed.submissionId, client, answers },
+    })
+  } catch (error) {
+    if (!(error instanceof Refused)) throw error
+    console.error(error)
+    unconfirmed = undefined
+    return false
+  }
+  unconfirmed = undefined
+  return true
 }

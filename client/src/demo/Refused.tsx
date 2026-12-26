@@ -27,16 +27,16 @@ export function Refused() {
 function Picture({ example }: { example: Example }) {
   const [straight, setStraight] = useState(false)
   const title = useId()
-  const screen = straight ? example.fixed : example.screen
+  const parts = straight ? example.fixed : example.parts
   return (
     <li>
       <h3 id={title}>{example.name}</h3>
       <Frame leans={!straight}>
         {/* Only a picture. It can't be used, and the words below say what is wrong with it. */}
-        <OnScreenContext value={{ picked: pickedBefore(screen), missing: [], pick() {}, press() {}, open() {} }}>
+        <OnScreenContext value={{ picked: pickedBefore(parts), missing: [], pick() {}, press() {}, open() {} }}>
           <div className="halfmoon" inert>
             <div className="screen">
-              <Parts parts={screen.parts} />
+              <Parts parts={parts} />
             </div>
           </div>
         </OnScreenContext>
@@ -48,7 +48,7 @@ function Picture({ example }: { example: Example }) {
           </p>
         ) : (
           example.problems.map((problem) => (
-            <p key={problem.rule}>
+            <p key={problem.source}>
               <b>Refused.</b> {problem.inWords} <span className="soft">{problem.source}</span>
             </p>
           ))

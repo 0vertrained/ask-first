@@ -1,47 +1,53 @@
 # Everything a client needs to draw a screen. The web page and the TV ask for the same.
-fragment Parts on Screen {
-  name
-  textVersion
-  language
-  ifSavingFails
-  parts {
-    __typename
-    id
-    inWords
-    ... on Heading {
-      text
-      level
+fragment AnyPart on Part {
+  __typename
+  id
+  inWords
+  ... on Heading {
+    text
+    level
+  }
+  ... on Text {
+    text
+  }
+  ... on Choice {
+    purpose
+    question
+    details
+    ifMissing
+    yes {
+      ...Answerable
     }
-    ... on Text {
-      text
-    }
-    ... on Choice {
-      purpose
-      question
-      details
-      ifMissing
-      options {
-        answer
-        label
-        weight
-        picked
-      }
-    }
-    ... on Button {
-      label
-      weight
-      action
-    }
-    ... on Link {
-      label
-      opens
+    no {
+      ...Answerable
     }
   }
+  ... on Button {
+    label
+    weight
+    action
+  }
+  ... on Link {
+    label
+    opens
+  }
+}
+
+fragment Answerable on Option {
+  label
+  weight
+  picked
 }
 
 query GetScreen($name: ScreenName!) {
   screen(name: $name) {
-    ...Parts
+    ticket
+    name
+    language
+    ifSavingFails
+    parts {
+      ...AnyPart
+    }
   }
 }
 

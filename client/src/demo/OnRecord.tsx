@@ -31,16 +31,18 @@ export function OnRecord({ entries, name }: { entries: LookBehindQuery['myRecord
                 <td>
                   <b>{entry.answer === 'YES' ? 'Yes' : 'No'}</b>
                 </td>
-                <td lang={entry.language}>{entry.question}</td>
+                {entry.question ? (
+                  <td lang={entry.language ?? undefined}>{entry.question}</td>
+                ) : (
+                  <td>Nobody asked. Global Privacy Control said no to sharing.</td>
+                )}
                 <td>
                   {day.format(new Date(entry.savedAt))}, {time.format(new Date(entry.savedAt))}
                 </td>
                 <td>{entry.cameFrom === 'PERSON' ? entry.client : 'the browser'}</td>
-                <td>
-                  {entry.language} {entry.textVersion}
-                </td>
+                <td>{entry.question ? `${entry.language} ${entry.textVersion}` : 'none'}</td>
                 <td>{REGION[entry.region]}</td>
-                <td>{entry.testGroup}</td>
+                <td>{entry.testGroup ?? 'none'}</td>
               </tr>
             ))}
           </tbody>

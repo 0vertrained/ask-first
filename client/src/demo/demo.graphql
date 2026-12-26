@@ -1,12 +1,18 @@
-# What the demo page shows around the screen. A real client wouldn't ask for any of this.
+# What the demo page shows around the screen. A real client wouldn't ask for any of this. It leaves out
+# the ticket, so the server doesn't write down a screen that nobody was shown.
 query LookBehind($name: ScreenName!) {
   screen(name: $name) {
+    name
+    textVersion
+    language
     testGroup
     presses {
       yes
       no
     }
-    ...Parts
+    parts {
+      ...AnyPart
+    }
   }
   settings {
     purpose
@@ -30,16 +36,15 @@ query LookBehind($name: ScreenName!) {
 query GetRefusedExamples {
   refusedExamples {
     name
+    parts {
+      ...AnyPart
+    }
     problems {
-      rule
       inWords
       source
     }
-    screen {
-      ...Parts
-    }
     fixed {
-      ...Parts
+      ...AnyPart
     }
   }
 }

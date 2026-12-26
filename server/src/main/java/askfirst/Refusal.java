@@ -5,9 +5,13 @@ public class Refusal extends RuntimeException {
 
     public enum Code {
         NOT_SIGNED_IN,
+        /** It doesn't even look like a submission. */
         MALFORMED,
+        /** This person can't be asked that, or wasn't. */
         NOT_ALLOWED,
-        UNKNOWN_WORDS,
+        /** A yes to a question that says something else today. */
+        OUTDATED,
+        /** The same submission id with a different answer. */
         SUBMISSION_REUSED,
         UNFAIR_SCREEN
     }

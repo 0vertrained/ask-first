@@ -17,8 +17,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Lets you be one of the made-up people. It stands in for a real sign in and has no password. Only
- * this folder knows that it is a demo, and a real service would leave it out.
+ * Lets you be one of the made-up people. It stands in for a real sign in and has no password. A real
+ * service would leave this folder out and ask its own accounts who is there, see People.
  */
 @RestController
 public class DemoController {

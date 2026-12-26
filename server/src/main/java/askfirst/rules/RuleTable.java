@@ -3,6 +3,7 @@ package askfirst.rules;
 import askfirst.people.Kind;
 import askfirst.types.Purpose;
 import askfirst.types.Region;
+import askfirst.types.RuleMode;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -26,7 +27,7 @@ public class RuleTable {
         for (String line : csv.lines().skip(1).toList()) {
             String[] cell = line.split(",");
             Key key = new Key(Region.valueOf(cell[0]), Kind.valueOf(cell[1]), Purpose.valueOf(cell[2]));
-            Rule rule = new Rule(Rule.Mode.valueOf(cell[3]), cell[4].equals("yes"), cell[5]);
+            Rule rule = new Rule(RuleMode.valueOf(cell[3]), cell[4].equals("yes"), cell[5]);
             if (rules.put(key, rule) != null) {
                 throw new IllegalStateException("rules.csv has two rows for " + key);
             }

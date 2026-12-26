@@ -4,6 +4,7 @@ import askfirst.types.Purpose;
 import java.io.IOException;
 import java.util.Map;
 import java.util.TreeMap;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.stereotype.Component;
@@ -22,11 +23,13 @@ public class WordsLibrary {
     /** version → language → words */
     private final TreeMap<Integer, Map<String, Words>> versions = new TreeMap<>();
 
+    @Autowired
     public WordsLibrary() throws IOException {
         this("words");
     }
 
-    WordsLibrary(String folder) throws IOException {
+    /** @param folder where to look, so that the tests can bring words of their own */
+    public WordsLibrary(String folder) throws IOException {
         // A missing or misspelled line stops the server from starting, instead of leaving a gap on a screen.
         YAMLMapper yaml = YAMLMapper.builder()
                 .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)

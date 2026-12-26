@@ -2,6 +2,8 @@ package askfirst.api;
 
 import askfirst.people.Person;
 import askfirst.record.AnswerRecord;
+import askfirst.record.StoredAnswer;
+import askfirst.record.Ticket;
 import askfirst.screens.WordsLibrary;
 import askfirst.types.RecordEntry;
 import java.util.List;
@@ -20,17 +22,25 @@ public class RecordReader {
     }
 
     public List<RecordEntry> everythingAbout(Person person) {
-        return record.all(person).stream().map(a -> RecordEntry.newBuilder()
+        return record.all(person).stream().map(this::entry).toList();
+    }
+
+    private RecordEntry entry(StoredAnswer a) {
+        RecordEntry.Builder entry = RecordEntry.newBuilder()
                 .purpose(a.purpose())
                 .answer(a.answer())
                 .cameFrom(a.cameFrom())
-                .question(words.get(a.textVersion(), a.language()).questions().get(a.purpose()).question())
-                .textVersion(a.textVersion())
-                .language(a.language())
                 .region(a.region())
-                .testGroup(a.testGroup())
+                .rule(a.rule())
                 .client(a.client())
-                .savedAt(a.savedAt().toInstant().toString())
-                .build()).toList();
+                .savedAt(a.savedAt().toInstant().toString());
+        Ticket ticket = a.ticket();
+        if (ticket != null) {
+            entry.question(words.get(ticket.textVersion(), ticket.language()).questions().get(a.purpose()).question())
+                    .textVersion(ticket.textVersion())
+                    .language(ticket.language())
+                    .testGroup(ticket.testGroup());
+        }
+        return entry.build();
     }
 }

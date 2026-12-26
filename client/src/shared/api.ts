@@ -27,9 +27,13 @@ export async function ask<Result, Variables>(
     headers: { 'Content-Type': 'application/json', ...(demoSignal ? { 'Demo-GPC': '1' } : {}) },
     body: JSON.stringify({ query: query.toString(), variables }),
   })
+  if (!response.ok) throw new Error(`The server answered ${response.status}`)
   const { data, errors } = await response.json()
   if (errors?.length) {
-    throw new Refused(errors[0].extensions?.code ?? 'UNKNOWN', errors[0].message)
+    const { message, extensions } = errors[0]
+    // Without a code it isn't a decision of the server but an accident, like a lost connection.
+    const code = extensions?.code
+    throw code && code !== 'INTERNAL' ? new Refused(code, message) : new Error(message)
   }
   return data
 }

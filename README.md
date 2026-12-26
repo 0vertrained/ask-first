@@ -25,8 +25,8 @@ Then open http://localhost:4100. The first build downloads Java, Node and their 
 their language, their test group and what they said before. Then it sends a list of parts: heading, text,
 choice, button, link. The client doesn't know a single rule.
 
-**One server, two clients.** The web page is written in React. The TV is 200 lines of plain TypeScript,
-works with the arrow keys of a remote, and needed no change on the server.
+**One server, two clients.** The web page is written in React. The TV is about 200 lines of plain
+TypeScript, works with the arrow keys of a remote, and needed no change on the server.
 
 ![The same questions on a TV. The first answer is no, the second switch still rests in the middle.](docs/pictures/tv.png)
 
@@ -43,10 +43,13 @@ flowchart LR
     who --> rules["What holds for them?<br/>rules.csv and their<br/>earlier answers"]
     rules --> build["Put the parts together<br/>in their language and<br/>their test group"]
     build --> check{"Is no as easy<br/>as yes?"}
-    check -->|yes| web["Web"]
-    check -->|yes| tv["TV"]
     check -->|no| refuse["Refused, with<br/>the reason"]
+    check -->|yes| ticket["Write down what is asked<br/>and hand out a ticket"]
+    ticket --> web["Web"]
+    ticket --> tv["TV"]
 ```
+
+An answer has to name the ticket of the screen it came from.
 
 The API is GraphQL, built with [DGS](https://netflix.github.io/dgs/), Netflix's open source framework for
 Spring Boot. One file, [screens.graphqls](server/src/main/resources/schema/screens.graphqls), is the
@@ -69,8 +72,10 @@ When a law changes, a row changes.
   every request. In California that is a valid no to sharing data. It counts for the account and not just
   for that browser, it stays when the signal is gone, and people have to see that it was followed. So the
   server stores it like any other no, and the footer says it, also on the TV.
-- **New words, new question.** When the words of a question change, an old yes no longer counts and the
-  person is asked again. An old no in California stays a no. New words can only switch something off.
+- **New words, new question.** When the words of a question change, an old yes no longer answers it. In the
+  EU and the UK it goes off and the person is asked again. In California it is on, like for anybody who
+  hasn't answered. A no stays a no everywhere. And when somebody says yes on a screen that has been open
+  since before the change, that yes is refused and they get the new words.
 - **Stricter than the law in one place.** Since February 2026 the UK allows counting for statistics
   without a yes, if people are told and can object. This project still asks.
 
@@ -82,19 +87,19 @@ to, and a test holds the two against each other.
 | Refused | Taken from |
 |---|---|
 | An answer that is marked before the person picked it | GDPR recital 32, [EDPB report on cookie banners](https://www.edpb.europa.eu/system/files/2023-01/edpb_20230118_report_cookie_banner_taskforce_en.pdf) point 10 |
-| A yes without a no on the same screen | CCPA regulations 7004(a)(2)(B) and (C), EDPB report point 8 |
+| A yes without a no on the same screen | CCPA regulations 7004(a)(2)(C), EDPB report point 8 |
 | A no that takes more presses than a yes | CCPA regulations 7004(a)(2)(A) and (C) |
 | A no that stands out less than a yes | CCPA regulations 7004(a)(2)(D) |
 | A "maybe later" where the no should be | CCPA regulations 7004(a)(2)(B) |
 
-The check runs twice. Every build sends all the screens there can be through it, 11,376 combinations
-of region, profile, language, test group, earlier answers and browser signal, and one unfair screen stops
-the build. Then every screen goes through it once more right before it is sent.
+The check runs twice. Every build sends all the screens there can be through it, 22,680 combinations of
+region, profile, language, test group, browser signal and history of answers, and one unfair screen stops
+the build. Then every screen goes through it once more right before it is sent. A question can't even be
+written down without a no, because the contract has a field for each. And a kind of part that the check has
+never seen isn't sent at all, until somebody has decided how it could be unfair.
 
 The server knows what a screen means, but not how it looks. So another test opens the screens in a real
-browser and measures both answers, in three languages, on a phone, a laptop and a TV. The first time it
-ran, no was two pixels narrower than yes, because the line between them was drawn as part of no. Now the
-line belongs to neither.
+browser and measures both answers, in three languages, on a phone, a laptop and a TV.
 
 On the TV the switch rests in the middle until somebody moves it. If the remote started on yes, no would
 take one press more.
@@ -102,17 +107,22 @@ take one press more.
 ## The record
 
 Every answer is a row that says what was asked, in which version of the words, in which language, under
-which rules, in which test group, on which client and when.
+which rule, in which test group, on which client and when.
 
 ![The record of Carmen in California: a no that came from her browser and a yes from the web page.](docs/pictures/record.png)
 
-- **Rows are only added.** The server signs in to PostgreSQL as a user that may add and read answers. It has
-  no right to change or delete one, and a test tries.
-- **Sending twice counts once.** Each screen carries an id, and the database takes one row for each id and
-  purpose. A test loses the server's reply, presses save again and finds one set of answers.
-- **Published words never change.** A checksum guards every version, because "yes to version 1" means
-  nothing if version 1 can change afterwards.
-- **People can see and take along** everything that is stored about them.
+- **The server doesn't take the client's word for it.** When it hands out a screen with a question, it
+  writes down what the screen asks and gives it a ticket. An answer without a ticket is refused, and so is
+  one with somebody else's. So every answer of a person leads back to a screen that passed the check.
+- **Rows are only added.** The server signs in to PostgreSQL as a user that may add and read. It has no right
+  to change or delete, and a test tries. The tables are made by a separate step, and only that step knows
+  the password of their owner.
+- **Sending twice counts once, and a changed mind counts too.** The same answers sent again carry the same
+  id, and the database takes one row for each person, id and question. Other answers get a new id. The tests
+  lose the server's reply and then press save again, once with the same answers and once with others.
+- **Published words never change.** Every build compares them with their checksums, because "yes to version
+  1" means nothing if version 1 can change afterwards.
+- **People can see their answers and download everything** that is stored about them.
 
 ## An old client meets a new server
 
@@ -127,8 +137,9 @@ Two ways of asking run side by side. Group A gets the short question and finds t
 Group B reads three lines about what changes before answering.
 
 The test doesn't ask which one gets more yes, because a screen that talks people into it would win that. It
-asks after which one fewer people change their mind within 30 days. The view `test_result` in the database
-counts that. With six made-up people there is no result to show.
+asks after which one fewer people change their mind within 30 days, and whether one of them makes more
+people leave without an answer. The view `test_result` in the database counts that, and only among people
+who have had their 30 days. With six made-up people there is no result to show.
 
 ## Tests
 
@@ -138,10 +149,20 @@ make test
 
 | Where | What | Tests |
 |---|---|---|
-| Server | Rules, fairness, words, groups. Part of every build | 39 |
-| Server and PostgreSQL | The record, the same submit twenty times at once, the API over HTTP | 21 |
-| Client | Types, schema, unknown parts, and a limit on JavaScript: 74.5 kB of 80 for the web page, 3.4 kB of 4 for the TV | 4 |
-| Both clients in a browser | Answering, taking back, equal looks, remote, keyboard, accessibility with axe, old client | 61 |
+| Server | Rules, fairness, words, groups, old screens. Part of every build | 53 |
+| Server and PostgreSQL | The record, the same submit twenty times at once, answers for somebody else, the API over HTTP | 25 |
+| Client | Types, schema, unknown parts, lost replies, and a limit on JavaScript: 74.8 kB of 80 for the web page, 3.6 kB of 4 for the TV | 7 |
+| Both clients in a browser | Answering, taking back, equal looks, remote, keyboard, accessibility with axe, old client | 67 |
+
+## What went wrong first
+
+- The first time the browser measured both answers, no was two pixels narrower than yes. The line between
+  them was drawn as part of no. Now it belongs to neither.
+- People were split into test groups with CRC32. The next test would have split them into exactly the same
+  halves. Now it is SHA-256, and a test looks at two splits together.
+- The id for a browser's no could be guessed, and somebody else could have used it up first. Then that no
+  would have been dropped without a word. Now ids only count within one person.
+- A TV that still showed old words could have turned a no back into a yes.
 
 ## What is missing
 
@@ -152,6 +173,8 @@ This is one person's project on one laptop.
 - It has never run under load, and nothing here says how fast it is.
 - The German and Spanish words were not checked by a lawyer, and neither were the English ones.
 - The words of a published version stay forever, so a typo needs a new version, and people are asked again.
+- The server doesn't know what a client can draw. A new kind of question would reach an old client as a
+  sentence nobody can answer, so clients would first have to say what they know.
 - GraphiQL is open to everybody at `/graphiql`, to try queries. In production it would be off, and the server
   would only take queries it knows.
 - When somebody deletes their account, the link between the person and the record would have to go, and the

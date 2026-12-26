@@ -41,8 +41,8 @@ Open http://localhost:4100/graphiql and run this:
 }
 ```
 
-Take a field away or add one, and the answer changes with it. The TV never asks for `presses`, so the
-server never counts them for the TV's answer. It still counts them for its own check.
+Take a field away or add one, and the answer changes with it. Add `ticket`, and the server writes down that
+it asked you this. The TV never asks for `presses`, so it never gets them.
 
 ## 4. Change one thing: new words (4 minutes)
 
@@ -78,6 +78,9 @@ command again.
 Now be Owen. He is asked again, but only about ads, and he reads why. The question about buttons still
 says the same, so his answer to it still counts. In the record, his old answers keep the old words.
 
+If you had left the TV open, it would still show the old question. A yes there is refused, and the TV gets
+the new words.
+
 ## 5. Break one thing: a louder yes (3 minutes)
 
 In `server/src/main/java/askfirst/screens/ScreenBuilder.java`, find this line:
@@ -108,6 +111,6 @@ rm -r server/src/main/resources/words/2
 docker compose down
 ```
 
-If you answered to version 2 and then removed it, the server refuses to start the next time, because an
+The next time, the server refuses to start, because people were asked with words that are gone, and an
 answer without its question proves nothing. `docker compose logs app` says so. `make forget` throws the
-stored answers away, and then it starts again.
+record away, and then it starts again.
