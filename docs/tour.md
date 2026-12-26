@@ -72,8 +72,8 @@ docker compose up --build --wait
 ```
 
 The build stops and says why at the end: there are new words, and nobody has published them. It gives you
-three lines, one for each language. Add them to `server/src/test/resources/published-words.txt` and run the
-command again.
+three lines, one for each language. Add them to `server/src/test/resources/published-words.txt`, without the
+number that Docker puts in front of each, and run the command again.
 
 Now be Owen. He is asked again, but only about ads, and he reads why. The question about buttons still
 says the same, so his answer to it still counts. In the record, his old answers keep the old words.

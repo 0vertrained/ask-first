@@ -56,7 +56,8 @@ class PublishedWordsTest {
     private static Map<String, String> published() throws IOException {
         Map<String, String> published = new TreeMap<>();
         new ClassPathResource("published-words.txt").getContentAsString(StandardCharsets.UTF_8).lines()
-                .map(line -> line.split(" ")).forEach(line -> published.put(line[0], line[1]));
+                .filter(line -> !line.isBlank())
+                .map(line -> line.strip().split(" +")).forEach(line -> published.put(line[0], line[1]));
         return published;
     }
 
