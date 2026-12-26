@@ -5,7 +5,7 @@ no: "No"
 opening:
   heading: "Your data, your choice"
   text: "Halfmoon works the same whatever you answer. You can change your mind at any time under “Your privacy choices”."
-  askingAgain: "We now use your data in a different way, so we are asking you again. Until you answer, nothing is on."
+  askingAgain: "We now use your data in a different way, so we are asking you again. Until you answer, it stays off."
 
 choices:
   heading: "Your privacy choices"

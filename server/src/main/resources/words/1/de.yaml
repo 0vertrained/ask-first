@@ -5,7 +5,7 @@ no: "Nein"
 opening:
   heading: "Deine Daten, deine Wahl"
   text: "Halfmoon funktioniert gleich, egal was du antwortest. Du kannst es dir jederzeit anders überlegen, unter „Deine Datenschutz-Auswahl“."
-  askingAgain: "Wir nutzen deine Daten jetzt anders und fragen dich deshalb noch einmal. Bis du antwortest, ist nichts davon an."
+  askingAgain: "Wir nutzen deine Daten jetzt anders und fragen dich deshalb noch einmal. Bis du antwortest, bleibt es aus."
 
 choices:
   heading: "Deine Datenschutz-Auswahl"

@@ -71,8 +71,8 @@ Build it again:
 docker compose up --build --wait
 ```
 
-The build stops. It says that version 2 is new, and gives you the line that publishes it. Add the
-three lines to `server/src/test/resources/published-words.txt`, one for each language, and run the
+The build stops and says why at the end: there are new words, and nobody has published them. It gives you
+three lines, one for each language. Add them to `server/src/test/resources/published-words.txt` and run the
 command again.
 
 Now be Owen. He is asked again, but only about ads, and he reads why. The question about buttons still
@@ -108,5 +108,6 @@ rm -r server/src/main/resources/words/2
 docker compose down
 ```
 
-If you published version 2 and took it back, the server refuses to start, because people have answered
-to words that are gone. `make forget` throws the stored answers away, and then it starts again.
+If you answered to version 2 and then removed it, the server refuses to start the next time, because an
+answer without its question proves nothing. `docker compose logs app` says so. `make forget` throws the
+stored answers away, and then it starts again.

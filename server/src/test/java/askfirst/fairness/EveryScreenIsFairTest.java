@@ -1,6 +1,7 @@
 package askfirst.fairness;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.fail;
 
 import askfirst.Given;
 import askfirst.people.Kind;
@@ -30,6 +31,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -56,7 +58,12 @@ class EveryScreenIsFairTest {
     @Test
     void noScreenBreaksARule() {
         assertThat(everyScreen).hasSizeGreaterThan(1000);
-        assertThat(everyScreen).allSatisfy(c -> assertThat(c.problems()).as(c.name()).isEmpty());
+        List<Case> unfair = everyScreen.stream().filter(c -> !c.problems().isEmpty()).toList();
+        if (!unfair.isEmpty()) {
+            Case first = unfair.getFirst();
+            fail("%,d of %,d screens are unfair. The first is %s. %s", unfair.size(), everyScreen.size(), first.name(),
+                    first.problems().stream().map(p -> p.getRule() + ": " + p.getInWords()).distinct().toList());
+        }
         System.out.printf("%,d screens checked, all fair%n", everyScreen.size());
     }
 
@@ -138,7 +145,9 @@ class EveryScreenIsFairTest {
         }
         Screen screen = builder.build(name, visitor, decisions);
         if (screen != null) {
-            all.add(new Case(name + " for " + p + " with " + newest.values(), screen, newest,
+            String who = p.kind() + " in " + p.region() + " in " + p.language() + ", group " + screen.getTestGroup();
+            String said = newest.values().stream().map(a -> a.answer() + " to " + a.purpose()).collect(Collectors.joining(" and "));
+            all.add(new Case(name + " for " + who + ", who said " + (said.isEmpty() ? "nothing yet" : said), screen, newest,
                     library.get(library.newestVersion(), p.language())));
         }
     }

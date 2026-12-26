@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { GetRefusedExamplesDocument, type GetRefusedExamplesQuery } from '../generated/graphql'
 import { ask } from '../shared/api'
 import { pickedBefore } from '../shared/screen'
@@ -26,10 +26,11 @@ export function Refused() {
 
 function Picture({ example }: { example: Example }) {
   const [straight, setStraight] = useState(false)
+  const title = useId()
   const screen = straight ? example.fixed : example.screen
   return (
     <li>
-      <h3>{example.name}</h3>
+      <h3 id={title}>{example.name}</h3>
       <Frame leans={!straight}>
         {/* Only a picture. It can't be used, and the words below say what is wrong with it. */}
         <OnScreenContext value={{ picked: pickedBefore(screen), missing: [], pick() {}, press() {}, open() {} }}>
@@ -53,7 +54,7 @@ function Picture({ example }: { example: Example }) {
           ))
         )}
       </div>
-      <button type="button" className="wall-button" onClick={() => setStraight(!straight)}>
+      <button type="button" className="wall-button" aria-describedby={title} onClick={() => setStraight(!straight)}>
         {straight ? 'Hang it crooked again' : 'Set it straight'}
       </button>
     </li>

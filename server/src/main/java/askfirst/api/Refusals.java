@@ -18,6 +18,14 @@ public class Refusals {
 
     private static final Logger log = LoggerFactory.getLogger(Refusals.class);
 
+    /** Anything unexpected goes to our log and not to the client, which could learn from it how we are built. */
+    @GraphQlExceptionHandler
+    public GraphQLError unexpected(Exception e) {
+        log.error("Unexpected", e);
+        return GraphQLError.newError().errorType(ErrorType.INTERNAL_ERROR).message("Something went wrong on our side")
+                .extensions(Map.of("code", "INTERNAL")).build();
+    }
+
     @GraphQlExceptionHandler
     public GraphQLError refused(Refusal refusal) {
         log.warn("Refused, {}: {}", refusal.code(), refusal.getMessage());

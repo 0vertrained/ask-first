@@ -5,6 +5,7 @@ public class Refusal extends RuntimeException {
 
     public enum Code {
         NOT_SIGNED_IN,
+        MALFORMED,
         NOT_ALLOWED,
         UNKNOWN_WORDS,
         SUBMISSION_REUSED,

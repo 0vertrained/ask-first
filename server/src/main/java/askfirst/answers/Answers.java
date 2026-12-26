@@ -55,10 +55,13 @@ public class Answers {
      */
     @Transactional
     public int save(Visitor visitor, SaveAnswersInput input) {
+        UUID submission = submissionId(input);
+        if (input.getClient().isBlank() || input.getClient().length() > 40) {
+            throw new Refusal(Refusal.Code.MALFORMED, "The name of the client needs 1 to 40 characters");
+        }
         if (!words.hasVersion(input.getTextVersion())) {
             throw new Refusal(Refusal.Code.UNKNOWN_WORDS, "There are no words with version " + input.getTextVersion());
         }
-        UUID submission = UUID.fromString(input.getSubmissionId());
         int added = 0;
         for (AnswerInput answer : input.getAnswers()) {
             refuseIfNotAllowed(visitor, answer);
@@ -72,6 +75,14 @@ public class Answers {
             }
         }
         return added;
+    }
+
+    private static UUID submissionId(SaveAnswersInput input) {
+        try {
+            return UUID.fromString(input.getSubmissionId());
+        } catch (IllegalArgumentException e) {
+            throw new Refusal(Refusal.Code.MALFORMED, "The submission id has to be a UUID");
+        }
     }
 
     /** The question may not have been on the screen at all, so the rules are checked again here. */

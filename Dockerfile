@@ -15,7 +15,8 @@ COPY server/gradlew server/settings.gradle.kts server/build.gradle.kts ./
 COPY server/gradle gradle
 RUN ./gradlew --no-daemon --quiet libraries
 COPY server/src src
-RUN ./gradlew --no-daemon --quiet test
+RUN ./gradlew --no-daemon --quiet test \
+    || { echo; echo "The build stops here. The reason:"; echo; head -n 7 build/why-the-tests-failed.txt; exit 1; }
 COPY --from=client /src/client/dist src/main/resources/static
 RUN ./gradlew --no-daemon --quiet bootJar
 

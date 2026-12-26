@@ -139,6 +139,27 @@ class AskFirstApiTest {
         assertThat(owen.record()).isEmpty();
     }
 
+    @Test
+    void nonsenseIsRefusedAndNothingIsStored() {
+        Browser owen = signedIn("owen", false);
+        String save = "mutation($input: SaveAnswersInput!) { saveAnswers(input: $input) { added } }";
+        List<Map<String, String>> yes = List.of(Map.of("purpose", "ADS", "answer", "YES"));
+        String id = UUID.randomUUID().toString();
+
+        JsonNode noId = owen.ask(save, Map.of("input", Map.of(
+                "submissionId", "not an id", "textVersion", 1, "client", "test 1.0", "answers", yes)));
+        JsonNode longName = owen.ask(save, Map.of("input", Map.of(
+                "submissionId", id, "textVersion", 1, "client", "x".repeat(41), "answers", yes)));
+        JsonNode yesAndNo = owen.ask(save, Map.of("input", Map.of(
+                "submissionId", id, "textVersion", 1, "client", "test 1.0", "answers",
+                List.of(yes.getFirst(), Map.of("purpose", "ADS", "answer", "NO")))));
+
+        assertThat(noId.at("/errors/0/extensions/code").asString()).isEqualTo("MALFORMED");
+        assertThat(longName.at("/errors/0/extensions/code").asString()).isEqualTo("MALFORMED");
+        assertThat(yesAndNo.at("/errors/0/extensions/code").asString()).isEqualTo("SUBMISSION_REUSED");
+        assertThat(owen.record()).isEmpty();
+    }
+
     private Browser signedIn(String person, boolean sendsGlobalPrivacyControl) {
         Browser browser = new Browser(port, sendsGlobalPrivacyControl);
         browser.signInAsNew(person);

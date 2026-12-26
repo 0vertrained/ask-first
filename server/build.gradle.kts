@@ -50,8 +50,16 @@ tasks.withType<Test> {
     // Keeps the log of the server and a remark of Java's out of the results.
     systemProperty("logging.level.root", "WARN")
     jvmArgs("-Xshare:off")
-    // One line at the end that says how many tests ran.
+    // Docker shows only the last lines of a step that failed, so the reasons are kept in a file as well,
+    // and the Dockerfile prints that one last.
+    val reasons = layout.buildDirectory.file("why-the-tests-failed.txt").get().asFile
+    doFirst { reasons.delete() }
     addTestListener(object : TestListener {
+        override fun afterTest(test: TestDescriptor, result: TestResult) {
+            result.exception?.let { reasons.appendText("${test.className?.substringAfterLast('.')}: ${it.message?.trim()}\n") }
+        }
+
+        // One line at the end that says how many tests ran.
         override fun afterSuite(suite: TestDescriptor, result: TestResult) {
             if (suite.parent == null) {
                 println("$name: ${result.testCount} tests, ${result.failedTestCount} failed, ${result.skippedTestCount} skipped")
