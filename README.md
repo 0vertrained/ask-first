@@ -10,7 +10,7 @@ is made up. It isn't legal advice.
 
 ## Run it
 
-You need Docker.
+You need Docker with Compose 2.24 or newer.
 
 ```bash
 docker compose up --build
