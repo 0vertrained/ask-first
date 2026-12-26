@@ -78,15 +78,15 @@ command again.
 Now be Owen. He is asked again, but only about ads, and he reads why. The question about buttons still
 says the same, so his answer to it still counts. In the record, his old answers keep the old words.
 
-If you had left the TV open, it would still show the old question. A yes there is refused, and the TV gets
-the new words.
+If you had left the TV open, it would still show the old question. A yes there isn't taken, and the TV gets
+the new words. A no would still count.
 
 ## 5. Break one thing: a louder yes (3 minutes)
 
 In `server/src/main/java/askfirst/screens/ScreenBuilder.java`, find this line:
 
 ```java
-                        new Option(Answer.YES, q.yes(), Weight.PLAIN, picked == Answer.YES),
+                .yes(new Option(q.yes(), Weight.PLAIN, picked == Answer.YES))
 ```
 
 Change `PLAIN` to `STRONG` and build again. The build stops at the fairness check, with the screen and

@@ -9,8 +9,6 @@ public class Refusal extends RuntimeException {
         MALFORMED,
         /** This person can't be asked that, or wasn't. */
         NOT_ALLOWED,
-        /** A yes to a question that says something else today. */
-        OUTDATED,
         /** The same submission id with a different answer. */
         SUBMISSION_REUSED,
         UNFAIR_SCREEN

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import askfirst.Browser;
 import askfirst.DatabaseTest;
+import graphql.introspection.IntrospectionQuery;
 import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.Map;
@@ -162,6 +163,15 @@ class AskFirstApiTest {
 
         assertThat(answer.at("/errors/0/message").asString()).contains("maximum query complexity");
         assertThat(answer.has("data") && !answer.get("data").isNull()).isFalse();
+    }
+
+    /** GraphiQL asks for the whole schema at once, and that is a very long query. */
+    @Test
+    void theLimitDoesNotStopQuestionsAboutTheSchema() {
+        JsonNode answer = signedIn("owen", false).ask(IntrospectionQuery.INTROSPECTION_QUERY, Map.of());
+
+        assertThat(answer.has("errors")).isFalse();
+        assertThat(answer.at("/data/__schema/types").size()).isGreaterThan(20);
     }
 
     private static String codeFor(Browser browser, String ticket, String submission, String client, List<Map<String, String>> answers) {

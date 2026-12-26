@@ -1,7 +1,6 @@
 package askfirst.answers;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import askfirst.Given;
 import askfirst.people.Kind;
@@ -43,25 +42,37 @@ class AnswersTest {
     AnswersTest() throws IOException {}
 
     @Test
-    void aYesToOldWordsIsRefused() {
-        assertThatThrownBy(() -> answers.save(carmen, submission(Purpose.ADS, Answer.YES)))
-                .hasMessageContaining("says something else by now");
-        assertThat(stored).isEmpty();
+    void aYesToOldWordsIsNotTaken() {
+        Answers.Saved saved = answers.save(carmen, submission(Answer.YES, Answer.YES));
+
+        assertThat(saved.yesNotTaken()).containsExactly(Purpose.ADS);
+        assertThat(stored).extracting(StoredAnswer::purpose).as("the words about buttons are still the same")
+                .containsExactly(Purpose.MEASUREMENT);
     }
 
     @Test
     void aNoIsTakenFromAnyScreenHoweverOld() {
-        assertThat(answers.save(carmen, submission(Purpose.ADS, Answer.NO))).isEqualTo(1);
+        Answers.Saved saved = answers.save(carmen, submission(Answer.NO, Answer.NO));
+
+        assertThat(saved.added()).isEqualTo(2);
+        assertThat(saved.yesNotTaken()).isEmpty();
     }
 
+    /** Her browser says no to ads. She clicks yes there anyway, and no to buttons on the same screen. */
     @Test
-    void aYesCountsWhereTheWordsAreStillTheSame() {
-        assertThat(answers.save(carmen, submission(Purpose.MEASUREMENT, Answer.YES))).isEqualTo(1);
+    void aNoIsNotLostWhenTheYesNextToItIsNotTaken() {
+        Answers.Saved saved = answers.save(new Visitor(carmen.person(), true), submission(Answer.YES, Answer.NO));
+
+        assertThat(saved.yesNotTaken()).containsExactly(Purpose.ADS);
+        assertThat(stored).singleElement().satisfies(answer -> {
+            assertThat(answer.purpose()).isEqualTo(Purpose.MEASUREMENT);
+            assertThat(answer.answer()).isEqualTo(Answer.NO);
+        });
     }
 
-    private static SaveAnswersInput submission(Purpose purpose, Answer answer) {
-        return SaveAnswersInput.newBuilder().ticket(OLD_TICKET.toString()).submissionId(UUID.randomUUID().toString())
-                .client("tv 1.0").answers(List.of(new AnswerInput(purpose, answer))).build();
+    private static SaveAnswersInput submission(Answer ads, Answer measurement) {
+        return SaveAnswersInput.newBuilder().ticket(OLD_TICKET.toString()).submissionId(UUID.randomUUID().toString()).client("tv 1.0")
+                .answers(List.of(new AnswerInput(Purpose.ADS, ads), new AnswerInput(Purpose.MEASUREMENT, measurement))).build();
     }
 
     private static Tickets withOneOldTicket() {

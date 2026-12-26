@@ -29,6 +29,7 @@ buttons:
   save: "Guardar mis respuestas"
   back: "Volver"
   ifSavingFails: "No nos ha llegado. Pulsa otra vez, tus respuestas no contarán dos veces."
+  ifNotTaken: "Algo ha cambiado desde que lo abriste, así que no se han guardado todas las respuestas. Míralo otra vez, por favor."
 
 questions:
   ADS:

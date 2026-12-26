@@ -67,22 +67,23 @@ let unconfirmed: { answers: string; submissionId: string } | undefined
  * again with the same answers sends the same id, so they count once. Other answers get an id of their
  * own, so a changed mind counts too.
  *
- * @returns whether the server took them. If not, this screen is out of date and has to be asked for again.
+ * @returns whether the server took every answer. If not, something has changed since this screen was
+ * sent, and the person has to see the one of today.
  */
 export async function save(screen: Screen, picked: Picked, client: string): Promise<boolean> {
   const answers = questions(screen.parts).map(({ purpose }) => ({ purpose, answer: picked[purpose]! }))
   const same = JSON.stringify([screen.ticket, answers])
   if (unconfirmed?.answers !== same) unconfirmed = { answers: same, submissionId: crypto.randomUUID() }
   try {
-    await ask(SaveAnswersDocument, {
+    const { saveAnswers } = await ask(SaveAnswersDocument, {
       input: { ticket: screen.ticket!, submissionId: unconfirmed.submissionId, client, answers },
     })
+    unconfirmed = undefined
+    return saveAnswers.yesNotTaken.length === 0
   } catch (error) {
     if (!(error instanceof Refused)) throw error
     console.error(error)
     unconfirmed = undefined
     return false
   }
-  unconfirmed = undefined
-  return true
 }

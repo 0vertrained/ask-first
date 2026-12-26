@@ -14,8 +14,10 @@ public class QueryLimit {
     /** The largest query of our own clients asks for about 60 fields. */
     static final int MOST_FIELDS = 150;
 
+    /** Questions about the schema itself begin with two underscores and don't count. GraphiQL asks many. */
     @Bean
     public MaxQueryComplexityInstrumentation maxQueryComplexity() {
-        return new MaxQueryComplexityInstrumentation(MOST_FIELDS);
+        return new MaxQueryComplexityInstrumentation(MOST_FIELDS,
+                (field, below) -> field.getField().getName().startsWith("__") ? 0 : 1 + below);
     }
 }

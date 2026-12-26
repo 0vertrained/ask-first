@@ -67,7 +67,7 @@ public final class Browser {
     public JsonNode save(String ticket, UUID submission, Map<String, String> answers) {
         return ask("""
                 mutation($input: SaveAnswersInput!) {
-                  saveAnswers(input: $input) { added settings { purpose on why } }
+                  saveAnswers(input: $input) { added yesNotTaken settings { purpose on why } }
                 }
                 """, Map.of("input", Map.of("ticket", ticket, "submissionId", submission, "client", "test 1.0",
                 "answers", answers.entrySet().stream()

@@ -19,6 +19,8 @@ docker compose up --build
 Then open http://localhost:4100. The first build downloads Java, Node and their libraries.
 [docs/tour.md](docs/tour.md) shows you around in fifteen minutes.
 
+![A short clip: a screen is hung up and swings level, two answers are saved, the same answers appear on the TV, and a crooked screen is set straight.](docs/pictures/ask-first.gif)
+
 ## What it shows
 
 **The server decides, the client draws.** The server looks at where somebody lives, whose profile it is,
@@ -75,7 +77,7 @@ When a law changes, a row changes.
 - **New words, new question.** When the words of a question change, an old yes no longer answers it. In the
   EU and the UK it goes off and the person is asked again. In California it is on, like for anybody who
   hasn't answered. A no stays a no everywhere. And when somebody says yes on a screen that has been open
-  since before the change, that yes is refused and they get the new words.
+  since before the change, that yes isn't taken and they get the new words. A no is taken from any screen.
 - **Stricter than the law in one place.** Since February 2026 the UK allows counting for statistics
   without a yes, if people are told and can object. This project still asks.
 
@@ -137,9 +139,9 @@ Two ways of asking run side by side. Group A gets the short question and finds t
 Group B reads three lines about what changes before answering.
 
 The test doesn't ask which one gets more yes, because a screen that talks people into it would win that. It
-asks after which one fewer people change their mind within 30 days, and whether one of them makes more
-people leave without an answer. The view `test_result` in the database counts that, and only among people
-who have had their 30 days. With six made-up people there is no result to show.
+asks after which one fewer people change their mind, and whether one of them makes more people leave
+without an answer. Everybody gets the same 30 days, counted from the first time they were asked. The view
+`test_result` in the database counts that. With six made-up people there is no result to show.
 
 ## Tests
 
@@ -150,9 +152,9 @@ make test
 | Where | What | Tests |
 |---|---|---|
 | Server | Rules, fairness, words, groups, old screens. Part of every build | 53 |
-| Server and PostgreSQL | The record, the same submit twenty times at once, answers for somebody else, the API over HTTP | 25 |
+| Server and PostgreSQL | The record, the same submit twenty times at once, answers for somebody else, the API over HTTP | 27 |
 | Client | Types, schema, unknown parts, lost replies, and a limit on JavaScript: 74.8 kB of 80 for the web page, 3.6 kB of 4 for the TV | 7 |
-| Both clients in a browser | Answering, taking back, equal looks, remote, keyboard, accessibility with axe, old client | 67 |
+| Both clients in a browser | Answering, taking back, equal looks, remote, keyboard, two tabs, accessibility with axe, old client | 68 |
 
 ## What went wrong first
 

@@ -94,8 +94,8 @@ public class AskFirstApi {
     @DgsMutation
     public SavedAnswers saveAnswers(@InputArgument SaveAnswersInput input, DgsDataFetchingEnvironment request) {
         Visitor visitor = visitor(request);
-        int added = answers.save(visitor, input);
-        return new SavedAnswers(added, settingsOf(visitor.person()));
+        Answers.Saved saved = answers.save(visitor, input);
+        return new SavedAnswers(saved.added(), saved.yesNotTaken(), settingsOf(visitor.person()));
     }
 
     private List<Setting> settingsOf(Person person) {

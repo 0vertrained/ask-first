@@ -1,6 +1,7 @@
 package askfirst.record;
 
 import askfirst.people.Person;
+import askfirst.screens.TestGroup;
 import askfirst.types.Choice;
 import askfirst.types.Purpose;
 import askfirst.types.Screen;
@@ -9,6 +10,7 @@ import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -17,7 +19,8 @@ import org.springframework.stereotype.Repository;
 
 /**
  * Writes down every screen with a question that is handed out. An answer has to name its ticket, so
- * what somebody was asked comes from our own notes and not from the client.
+ * what somebody was asked comes from our own notes and not from the client. Showing the same person the
+ * same screen again gives the same ticket.
  */
 @Repository
 public class Tickets {
@@ -28,25 +31,33 @@ public class Tickets {
         this.db = db;
     }
 
-    /** @return the id of the new ticket, or null if this screen asks nothing */
+    /** @return the id of the ticket, or null if this screen asks nothing */
     public String issue(Person person, Screen screen) {
         String[] purposes = screen.getParts().stream()
                 .filter(Choice.class::isInstance).map(part -> ((Choice) part).getPurpose().name()).toArray(String[]::new);
         if (purposes.length == 0) {
             return null;
         }
-        return db.sql("""
-                        INSERT INTO ticket (person_id, screen, purposes, text_version, language, test_group)
-                        VALUES (:person, :screen, :purposes, :textVersion, :language, :testGroup)
-                        RETURNING id
+        Map<String, Object> shown = Map.of(
+                "person", person.id(),
+                "screen", screen.getName().name(),
+                "purposes", purposes,
+                "textVersion", screen.getTextVersion(),
+                "language", screen.getLanguage(),
+                "test", TestGroup.TODAYS_TEST,
+                "testGroup", screen.getTestGroup());
+        db.sql("""
+                        INSERT INTO ticket (person_id, screen, purposes, text_version, language, test, test_group)
+                        VALUES (:person, :screen, :purposes, :textVersion, :language, :test, :testGroup)
+                        ON CONFLICT DO NOTHING
                         """)
-                .param("person", person.id())
-                .param("screen", screen.getName().name())
-                .param("purposes", purposes)
-                .param("textVersion", screen.getTextVersion())
-                .param("language", screen.getLanguage())
-                .param("testGroup", screen.getTestGroup())
-                .query(UUID.class).single().toString();
+                .params(shown).update();
+        return db.sql("""
+                        SELECT id FROM ticket
+                        WHERE person_id = :person AND screen = :screen AND purposes = :purposes::text[] AND text_version = :textVersion
+                          AND language = :language AND test = :test AND test_group = :testGroup
+                        """)
+                .params(shown).query(UUID.class).single().toString();
     }
 
     /** Only finds tickets of this person. */

@@ -45,6 +45,7 @@ query GetScreen($name: ScreenName!) {
     name
     language
     ifSavingFails
+    ifNotTaken
     parts {
       ...AnyPart
     }
@@ -53,6 +54,6 @@ query GetScreen($name: ScreenName!) {
 
 mutation SaveAnswers($input: SaveAnswersInput!) {
   saveAnswers(input: $input) {
-    added
+    yesNotTaken
   }
 }

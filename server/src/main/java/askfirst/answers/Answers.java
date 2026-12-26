@@ -18,6 +18,7 @@ import askfirst.types.RuleMode;
 import askfirst.types.SaveAnswersInput;
 import askfirst.types.Source;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -53,21 +54,31 @@ public class Answers {
     }
 
     /**
-     * Stores the answers to one screen, all of them or none.
-     *
-     * @return how many rows were added, 0 when this submission had arrived before
+     * @param added how many rows are new, 0 when this submission had arrived before
+     * @param yesNotTaken where a yes no longer fits what holds today
+     */
+    public record Saved(int added, List<Purpose> yesNotTaken) {}
+
+    /**
+     * Stores the answers to one screen. A no is always taken, from any screen, however old, and also when
+     * a yes next to it can't be.
      */
     @Transactional
-    public int save(Visitor visitor, SaveAnswersInput input) {
+    public Saved save(Visitor visitor, SaveAnswersInput input) {
         refuseIfMalformed(input);
         Person person = visitor.person();
         UUID submission = uuid(input.getSubmissionId());
         Ticket ticket = tickets.find(person, uuid(input.getTicket())).orElseThrow(
                 () -> new Refusal(Refusal.Code.NOT_ALLOWED, "This person was never shown such a screen"));
-        input.getAnswers().forEach(answer -> refuseIfNotAllowed(visitor, ticket, answer));
+        input.getAnswers().forEach(answer -> refuseIfNotAsked(person, ticket, answer.getPurpose()));
 
         int added = 0;
+        List<Purpose> yesNotTaken = new ArrayList<>();
         for (AnswerInput answer : input.getAnswers()) {
+            if (answer.getAnswer() == Answer.YES && !yesStillFits(visitor, ticket, answer.getPurpose())) {
+                yesNotTaken.add(answer.getPurpose());
+                continue;
+            }
             StoredAnswer row = new StoredAnswer(answer.getPurpose(), answer.getAnswer(), Source.PERSON, ticket,
                     person.region(), ruleFor(person, answer.getPurpose()).mode(), input.getClient(), null);
             if (record.add(person, submission, row)) {
@@ -77,7 +88,7 @@ public class Answers {
                         "This submission was already used for a different answer");
             }
         }
-        return added;
+        return new Saved(added, yesNotTaken);
     }
 
     private static void refuseIfMalformed(SaveAnswersInput input) {
@@ -90,21 +101,16 @@ public class Answers {
         }
     }
 
-    private void refuseIfNotAllowed(Visitor visitor, Ticket ticket, AnswerInput answer) {
-        Purpose purpose = answer.getPurpose();
-        Rule rule = ruleFor(visitor.person(), purpose);
-        if (!ticket.purposes().contains(purpose) || rule.mode() == RuleMode.NEVER) {
+    private void refuseIfNotAsked(Person person, Ticket ticket, Purpose purpose) {
+        if (!ticket.purposes().contains(purpose) || ruleFor(person, purpose).mode() == RuleMode.NEVER) {
             throw new Refusal(Refusal.Code.NOT_ALLOWED, "This person wasn't asked about " + purpose);
         }
-        // A no is taken from any screen, however old. A yes has to be a yes to what holds today.
-        if (answer.getAnswer() == Answer.YES) {
-            if (visitor.browserSaysNo() && rule.browserSignalIsANo()) {
-                throw new Refusal(Refusal.Code.NOT_ALLOWED, "The browser says no to " + purpose);
-            }
-            if (isOutdated(ticket, purpose)) {
-                throw new Refusal(Refusal.Code.OUTDATED, "The question about " + purpose + " says something else by now");
-            }
-        }
+    }
+
+    /** A yes has to be a yes to the words of today, and it can't outvote the browser while that says no. */
+    private boolean yesStillFits(Visitor visitor, Ticket ticket, Purpose purpose) {
+        boolean browserSaysNo = visitor.browserSaysNo() && ruleFor(visitor.person(), purpose).browserSignalIsANo();
+        return !browserSaysNo && !isOutdated(ticket, purpose);
     }
 
     /**

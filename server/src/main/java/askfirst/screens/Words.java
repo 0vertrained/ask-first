@@ -32,7 +32,7 @@ public record Words(
 
     public record Details(String link) {}
 
-    public record Buttons(String save, String back, String ifSavingFails) {}
+    public record Buttons(String save, String back, String ifSavingFails, String ifNotTaken) {}
 
     public record Question(String question, String yes, String no, String ifMissing, List<String> whatChanges) {}
 

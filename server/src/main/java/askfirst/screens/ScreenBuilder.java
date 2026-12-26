@@ -61,7 +61,8 @@ public class ScreenBuilder {
             return null;
         }
         return Screen.newBuilder().name(name).textVersion(version).language(language)
-                .testGroup(TestGroup.of(person.id())).parts(parts).ifSavingFails(words.buttons().ifSavingFails()).build();
+                .testGroup(TestGroup.of(person.id())).parts(parts)
+                .ifSavingFails(words.buttons().ifSavingFails()).ifNotTaken(words.buttons().ifNotTaken()).build();
     }
 
     private List<Part> opening(Person person, Words words, Map<Purpose, Decision> decisions) {

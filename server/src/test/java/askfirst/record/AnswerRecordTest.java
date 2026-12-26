@@ -12,6 +12,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -93,19 +94,30 @@ class AnswerRecordTest {
     }
 
     @Test
-    void eitherAllAnswersOfAScreenAreStoredOrNone() {
+    void aNoIsStoredEvenIfTheYesNextToItIsNotTaken() {
         Browser carmen = signedIn("carmen", false);
         String ticket = carmen.ticketFor("CHOICES");
         Browser withSignal = new Browser(port, true);
         withSignal.signInAs(carmen.id());
         withSignal.settings();
-        int before = carmen.record().size();
 
-        // Her browser says no to ads by now, so a yes to ads is refused, and the other answer goes with it.
+        // Her browser says no to ads by now.
         var answer = withSignal.save(ticket, UUID.randomUUID(), Map.of("MEASUREMENT", "NO", "ADS", "YES"));
 
-        assertThat(answer.at("/errors/0/extensions/code").asString()).isEqualTo("NOT_ALLOWED");
-        assertThat(carmen.record()).hasSize(before);
+        assertThat(answer.at("/data/saveAnswers/yesNotTaken/0").asString()).isEqualTo("ADS");
+        assertThat(carmen.settings()).allSatisfy(setting -> assertThat(setting.get("on").asBoolean()).isFalse());
+    }
+
+    @Test
+    void showingTheSameScreenAgainAddsNothing() {
+        Browser owen = signedIn("owen", false);
+        String ticket = owen.ticketFor("OPENING");
+        String fiftyTimes = IntStream.range(0, 50).mapToObj(i -> "t" + i + ": ticket").collect(Collectors.joining(" "));
+
+        var answer = owen.ask("{ screen(name: OPENING) { " + fiftyTimes + " } }", Map.of());
+
+        assertThat(answer.at("/data/screen/t49").asString()).isEqualTo(ticket);
+        assertThat(db.sql("SELECT count(*) FROM ticket WHERE person_id = :id").param("id", owen.id()).query(Long.class).single()).isEqualTo(1);
     }
 
     @Test

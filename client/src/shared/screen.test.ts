@@ -18,6 +18,7 @@ const screen: Screen = {
   name: 'CHOICES',
   language: 'en',
   ifSavingFails: 'Again',
+  ifNotTaken: 'Look again',
   parts: [question('ADS'), question('MEASUREMENT')],
 }
 
@@ -45,7 +46,7 @@ function serverThatReplies(...replies: (Response | 'nothing')[]) {
   return ids
 }
 
-const stored = () => Response.json({ data: { saveAnswers: { added: 2 } } })
+const stored = (...yesNotTaken: string[]) => Response.json({ data: { saveAnswers: { yesNotTaken } } })
 
 test('the same answers are sent again with the same id, and other answers with another', async () => {
   const ids = serverThatReplies('nothing', 'nothing', stored(), stored())
@@ -68,8 +69,14 @@ test('an accident on the server is not taken for success', async () => {
   await expect(save(screen, everything(screen, 'NO'), 'test')).rejects.toThrow('Oops')
 })
 
-test('when the server refuses, the screen is out of date', async () => {
+test('when an answer was not taken, the screen is out of date', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  serverThatReplies(Response.json({ data: null, errors: [{ message: 'Old words', extensions: { code: 'OUTDATED' } }] }))
+  serverThatReplies(
+    stored(),
+    stored('ADS'),
+    Response.json({ data: null, errors: [{ message: 'Not your ticket', extensions: { code: 'NOT_ALLOWED' } }] }),
+  )
+  expect(await save(screen, everything(screen, 'YES'), 'test')).toBe(true)
+  expect(await save(screen, everything(screen, 'YES'), 'test')).toBe(false)
   expect(await save(screen, everything(screen, 'YES'), 'test')).toBe(false)
 })

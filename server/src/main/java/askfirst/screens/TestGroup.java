@@ -13,7 +13,8 @@ import java.security.NoSuchAlgorithmException;
  */
 public final class TestGroup {
 
-    private static final String TODAYS_TEST = "details-on-the-screen";
+    /** Stored with every ticket, so that the next test isn't mixed up with this one. */
+    public static final String TODAYS_TEST = "details-on-the-screen";
 
     private TestGroup() {}
 

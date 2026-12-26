@@ -29,6 +29,7 @@ buttons:
   save: "Save my answers"
   back: "Back"
   ifSavingFails: "That didn't reach us. Press the button again, your answers won't count twice."
+  ifNotTaken: "Something has changed since you opened this, so not every answer was saved. Please look again."
 
 questions:
   ADS:

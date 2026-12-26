@@ -49,7 +49,7 @@ export function Halfmoon({ onShow, pointedAt, onPoint }: Props) {
   const movedByThePerson = useRef(false)
 
   const show = useCallback(
-    async (name: ScreenName, keep: Picked = {}) => {
+    async (name: ScreenName, keep: Picked = {}, notTaken = false) => {
       setTrouble('')
       setShowMissing(false)
       try {
@@ -60,6 +60,7 @@ export function Halfmoon({ onShow, pointedAt, onPoint }: Props) {
           setScreen(next)
           setPicked(next ? { ...pickedBefore(next.parts), ...keep } : {})
         })
+        if (next && notTaken) setTrouble(next.ifNotTaken)
         if (next) onShow?.(next.name)
       } catch (error) {
         console.error(error)
@@ -81,9 +82,9 @@ export function Halfmoon({ onShow, pointedAt, onPoint }: Props) {
     page.current?.querySelector<HTMLElement>('.screen h2')?.focus()
   }, [screen])
 
-  async function go(name: ScreenName, keep?: Picked) {
+  async function go(name: ScreenName, keep?: Picked, notTaken?: boolean) {
     movedByThePerson.current = true
-    await show(name, keep)
+    await show(name, keep, notTaken)
   }
 
   async function saveAndGoOn(screen: Screen, answers: Picked) {
@@ -92,8 +93,8 @@ export function Halfmoon({ onShow, pointedAt, onPoint }: Props) {
       return
     }
     try {
-      const taken = await save(screen, answers, CLIENT)
-      await go(taken ? 'OPENING' : screen.name)
+      if (await save(screen, answers, CLIENT)) await go('OPENING')
+      else await go(screen.name, {}, true)
     } catch (error) {
       console.error(error)
       setTrouble(screen.ifSavingFails)

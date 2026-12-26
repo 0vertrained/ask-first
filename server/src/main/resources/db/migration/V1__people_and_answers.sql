@@ -16,8 +16,8 @@ CREATE TABLE demo_session (
     person_id  text NOT NULL REFERENCES person (id)
 );
 
--- Every screen with a question that was handed out: what it asked, in which words, and when. Only
--- screens that passed the fairness check get a ticket.
+-- Every screen with a question that was handed out: what it asked, in which words, and when for the first
+-- time. Only screens that passed the fairness check get a ticket.
 CREATE TABLE ticket (
     id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     person_id     text NOT NULL REFERENCES person (id),
@@ -25,9 +25,12 @@ CREATE TABLE ticket (
     purposes      text[] NOT NULL,
     text_version  integer NOT NULL,
     language      text NOT NULL,
+    test          text NOT NULL,
     test_group    text NOT NULL,
     shown_at      timestamptz NOT NULL DEFAULT now(),
-    UNIQUE (id, person_id)
+    UNIQUE (id, person_id),
+    -- The same screen for the same person is the same ticket, however often it is shown.
+    UNIQUE (person_id, screen, purposes, text_version, language, test, test_group)
 );
 
 -- Every answer ever given. Rows are only added. The newest row for a purpose is the one that counts.
@@ -52,7 +55,6 @@ CREATE TABLE answer (
 );
 
 CREATE INDEX answer_newest ON answer (person_id, purpose, id DESC);
-CREATE INDEX ticket_of_person ON ticket (person_id);
 
 -- The server signs in to the database as ask_first_app. That user can add rows and read them. It has no
 -- right to change or delete one, so no bug in the server can rewrite the record.

@@ -48,6 +48,8 @@ type Screen {
   parts: [Part!]!
   "What to say when saving fails. Sent along, because by then the server can't be asked."
   ifSavingFails: String!
+  "What to say when this screen is shown again, because an answer to an older one wasn't taken."
+  ifNotTaken: String!
   "How many presses each answer takes. Null when the screen asks nothing."
   presses: Presses
 }
@@ -217,5 +219,10 @@ input AnswerInput {
 type SavedAnswers {
   "How many rows were added to the record. 0 when the same submission had arrived before."
   added: Int!
+  """
+  Where a yes wasn't taken, because the question says something else by now or the browser says no. A no
+  is always taken, whatever else is in the same submission.
+  """
+  yesNotTaken: [Purpose!]!
   settings: [Setting!]!
 }

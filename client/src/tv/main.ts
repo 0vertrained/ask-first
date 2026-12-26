@@ -112,15 +112,15 @@ async function saveAndGoOn(screen: Screen, answers: Picked) {
     return
   }
   try {
-    const taken = await save(screen, answers, CLIENT)
-    await go(taken ? 'OPENING' : screen.name)
+    if (await save(screen, answers, CLIENT)) await go('OPENING')
+    else await go(screen.name, {}, true)
   } catch (error) {
     console.error(error)
     say(screen.ifSavingFails)
   }
 }
 
-async function go(name: ScreenName, keep: Picked = {}) {
+async function go(name: ScreenName, keep: Picked = {}, notTaken = false) {
   if (screen) before = screen.name
   try {
     // Nothing to ask means the home page, and the server fills the lines at its bottom.
@@ -139,6 +139,7 @@ async function go(name: ScreenName, keep: Picked = {}) {
   tv.lang = screen.language
   tv.replaceChildren(...(screen.name === 'FOOTER' ? [element('h1', 'Halfmoon'), films()] : []), ...screen.parts.map(draw))
   stand(stops()[0])
+  if (notTaken) say(screen.ifNotTaken)
   // When the TV hangs on the demo page, that page wants to know what is on it.
   if (parent !== window) parent.postMessage({ tvShows: screen.name }, location.origin)
 }

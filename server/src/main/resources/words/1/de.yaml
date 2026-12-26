@@ -29,6 +29,7 @@ buttons:
   save: "Antworten speichern"
   back: "Zurück"
   ifSavingFails: "Das ist nicht bei uns angekommen. Drück noch einmal, deine Antworten zählen nicht doppelt."
+  ifNotTaken: "Seit du das geöffnet hast, hat sich etwas geändert. Deshalb ist nicht jede Antwort gespeichert. Bitte sieh noch einmal nach."
 
 questions:
   ADS:

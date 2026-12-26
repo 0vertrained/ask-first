@@ -138,7 +138,7 @@ test('an accident on the server is not taken for success', async ({ page }) => {
   await showing(page, 'OPENING')
 })
 
-test('when the server refuses an answer, the person gets the screen of today', async ({ page }) => {
+test('when a yes is not taken, the person sees the screen of today and is told', async ({ page }) => {
   await be(page.request, 'owen')
   await openWeb(page)
   let asked = 0
@@ -146,15 +146,38 @@ test('when the server refuses an answer, the person gets the screen of today', a
     const body = route.request().postData() ?? ''
     if (body.includes('query GetScreen')) asked++
     return body.includes('SaveAnswers')
-      ? route.fulfill({ json: { data: null, errors: [{ message: 'old words', extensions: { code: 'OUTDATED' } }] } })
+      ? route.fulfill({ json: { data: { saveAnswers: { yesNotTaken: ['ADS'] } } } })
       : route.continue()
   })
   await answerAll(screen(page), 'YES')
 
+  await expect(screen(page).getByRole('alert').filter({ hasText: 'not every answer was saved' })).toBeVisible()
   await expect(screen(page).locator('input:checked'), 'nothing is carried over from the old screen').toHaveCount(0)
   await showing(page, 'OPENING')
   expect(asked).toBe(1)
   expect(await record(page.request)).toEqual([])
+})
+
+test('two tabs: a no still counts when the yes next to it comes too late', async ({ browser }) => {
+  const oldTab = await browser.newPage()
+  const id = await be(oldTab.request, 'carmen')
+  await openWeb(oldTab)
+  await screen(oldTab).getByRole('button', { name: 'Your privacy choices' }).click()
+  await showing(oldTab, 'CHOICES')
+
+  // Meanwhile she switches on Global Privacy Control, and the old tab sends it from now on.
+  await oldTab.setExtraHTTPHeaders({ 'Sec-GPC': '1' })
+  await screen(oldTab).locator('[data-purpose="ADS"] [data-answer="YES"]').click()
+  await screen(oldTab).locator('[data-purpose="MEASUREMENT"] [data-answer="NO"]').click()
+  await screen(oldTab).getByRole('button', { name: 'Save my answers' }).click()
+
+  await expect(screen(oldTab).getByRole('alert').filter({ hasText: 'not every answer was saved' })).toBeVisible()
+  await expect(screen(oldTab).getByText('Your browser asks us not to share your data')).toBeVisible()
+  expect(id).toContain('carmen')
+  expect(await record(oldTab.request)).toMatchObject([
+    { purpose: 'MEASUREMENT', answer: 'NO', cameFrom: 'PERSON' },
+    { purpose: 'ADS', answer: 'NO', cameFrom: 'BROWSER_SIGNAL' },
+  ])
 })
 
 test('the page asks nobody but its own server for anything', async ({ page, baseURL }) => {
